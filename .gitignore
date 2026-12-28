@@ -1,0 +1,10 @@
+.venv/
+venv/
+.env
+__pycache__/
+.DS_Store
+docs/
+Streakborne-Style.md
+TZ.md
+ПЛАН.md
+CLAUDE.md
