@@ -1,10 +1,71 @@
-# КВЕСТ 1. Запуск (Лекция 4, слайды 20, 26, 27)
-# TODO:
-#   1. bot, dp, пул, create_tables
-#   2. роутеры: common, habits, today, hero, shop, extra, other (other последний)
-#   3. start_polling(bot, pool=pool), в finally закрыть пул
-#
-# КВЕСТ 6: до start_polling запустить фоновую задачу:
-#   task = asyncio.create_task(day_loop(bot, pool))
-#   и в finally: task.cancel()
-# Подумай: почему create_task, а не await day_loop(...)?
+"""Entry point: connects the parts and starts the bot. Run: python main.py"""
+
+import asyncio
+import logging
+from contextlib import suppress
+
+from aiogram import Bot, Dispatcher, F
+from aiogram.client.default import DefaultBotProperties
+from aiogram.enums import ChatType
+from aiogram.exceptions import TelegramAPIError
+from aiogram.types import BotCommand, BotCommandScopeAllPrivateChats
+
+from config import load_settings
+from database.db import create_tables, get_pool
+from handlers import build_router
+from handlers.common import COMMANDS
+from services.scheduler import run_forever
+
+# more updates than this wait their turn, so a flood of messages cannot exhaust the memory
+MAX_PARALLEL_UPDATES = 50
+
+
+def create_bot(token, session=None):
+	# a hero can be named like a link: without this, /top would show a preview of it to everyone
+	return Bot(token, session, default=DefaultBotProperties(link_preview_is_disabled=True))
+
+
+def create_dispatcher():
+	dp = Dispatcher()
+	# A hero belongs to one person. In a group the bot would answer every message,
+	# and all anonymous admins would share one hero.
+	dp.message.filter(F.chat.type == ChatType.PRIVATE)
+	dp.callback_query.filter(F.message.chat.type == ChatType.PRIVATE)
+	dp.include_router(build_router())
+	return dp
+
+
+async def publish_commands(bot):
+	"""Fill the menu that Telegram opens on "/", so players can find every command."""
+	commands = [BotCommand(command=name, description=text) for name, text in COMMANDS.items()]
+	try:
+		await bot.set_my_commands(commands, scope=BotCommandScopeAllPrivateChats())
+	except TelegramAPIError as error:
+		# the game works without the menu, so it must not stop the start
+		logging.warning("could not set the command menu: %s", type(error).__name__)
+
+
+async def main():
+	settings = load_settings()
+	bot = create_bot(settings.bot_token)
+	dp = create_dispatcher()
+
+	async with await get_pool(settings.database_url) as pool:
+		async with pool.acquire() as conn:
+			await create_tables(conn)
+		await publish_commands(bot)
+		# a task runs next to polling; awaiting the endless loop here would block the bot
+		background = asyncio.create_task(run_forever(bot, pool))
+		try:
+			# aiogram passes "pool" to every handler that has a parameter with this name
+			await dp.start_polling(bot, pool=pool, tasks_concurrency_limit=MAX_PARALLEL_UPDATES)
+		finally:
+			background.cancel()
+			# wait for it to give its connection back before the pool closes
+			with suppress(asyncio.CancelledError):
+				await background
+
+
+if __name__ == "__main__":
+	logging.basicConfig(level=logging.INFO)
+	asyncio.run(main())

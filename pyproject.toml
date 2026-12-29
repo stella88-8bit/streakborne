@@ -1,0 +1,10 @@
+# Settings for the Ruff linter and formatter only: the bot is run, not installed.
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.format]
+indent-style = "tab"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "ASYNC", "SIM", "RET"]

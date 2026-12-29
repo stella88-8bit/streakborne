@@ -1,9 +1,13 @@
-# КВЕСТ 2 и 4. Состояния (Лекция 4, слайд 7)
+"""Form steps. While a player is in a state, the bot is waiting for that answer."""
+
 from aiogram.fsm.state import State, StatesGroup
 
 
 class Register(StatesGroup):
 	name = State()
+	hero_class = State()
 
 
-# TODO квест 4: NewHabit с состояниями title и difficulty
+class NewHabit(StatesGroup):
+	title = State()
+	difficulty = State()

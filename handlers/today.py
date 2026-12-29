@@ -1,37 +1,98 @@
-from aiogram import Router
+"""Today: the list of habits, the mark and Undo."""
+
+from aiogram import F, Router
+from aiogram.filters import StateFilter
+from aiogram.types import CallbackQuery, Message
+
+from callbacks import Done, Undo
+from clock import today
+from database.logs_repo import get_today
+from handlers.helpers import redraw
+from keyboards import today_kb
+from services import deeds
+from services.refusal import Refusal
+from texts import COLD_BUTTON
 
 router = Router()
 
-# ФРАЗЫ БОТА (Streakborne). {в скобках} подставить значения.
-#   заголовок: 'Tonight\'s hunt:'
-#   пусто: 'You have sworn no oaths. Add one in My habits.'
-#   отметка: '+{xp} XP, +{coins} coins, streak {streak}. Well hunted.'
-#   новый уровень: 'Level {level}. Your wounds close.'
-#   повторно: 'This deed is already done.'
-#   старая кнопка: 'This button has gone cold.'
-#   Undo: 'The deed is undone.'
-#   Undo нельзя: 'What is done cannot be undone.'
-#   возвращение: 'The flame is low, not gone. +{hp} HP'
-#
-# КВЕСТ 5: Today и отметка. КВЕСТ 7: Undo.
-#
-# ОБРАЗЕЦ ТРАНЗАКЦИИ (новая тема):
-#	async with pool.acquire() as conn:
-#		async with conn.transaction():
-#			habit = await ...(conn, ...)	# внутри везде conn, а не pool
-#
-# TODO Today: нет привычек -> 'You have sworn no oaths. Add one in My habits.'
-# TODO done_<id>_<day>:
-#   day не сегодня -> 'This button has gone cold.'
-#   в ОДНОЙ транзакции: привычка -> reward -> add_log -> streak -> герой (add_xp)
-#   add_log вернул False -> 'This deed is already done.'
-#   ответ '+20 XP, +10 coins, streak 1. Well hunted.'
-#   Подумай: streak для reward нужен старый или уже новый?
-#   Подумай: что сделать с HP при новом уровне? А двойной опыт (double_day)?
-#
-# TODO возвращение (ТЗ, раздел 5): первая отметка сегодня после двух пустых дней
-#   даёт +20 HP, не выше 100. Реально добавленное запиши в habit_logs.hp.
-#   Подумай: что будет при HP 95?
-#
-# КВЕСТ 7 undo_<id>_<day>: ТЗ, раздел 5. 'What is done cannot be undone.'
-#   Подумай: в каких случаях xp или coins ушли бы в минус?
+TITLE = "Tonight's hunt:"
+
+
+async def load_habits(pool, user_id, day):
+	async with pool.acquire() as conn:
+		return await get_today(conn, user_id, day)
+
+
+def check_day(day):
+	"""Refuse a button from another day's message."""
+	if day != today():
+		raise Refusal(COLD_BUTTON, alert=False)
+
+
+async def show_current(callback, pool, day):
+	"""Redraw the list under the tapped button: an older message may be out of date."""
+	# "Mark it" under a new habit uses the same button, but that message is not the list
+	if isinstance(callback.message, Message) and callback.message.text == TITLE:
+		habits = await load_habits(pool, callback.from_user.id, day)
+		await redraw(callback, today_kb(habits, day))
+
+
+def describe(deed):
+	"""Turn a Deed into the reply for the player."""
+	lines = [f"+{deed.xp} XP, +{deed.coins} coins, streak {deed.streak}. Well hunted."]
+	if deed.return_hp:
+		lines.append(f"The flame is low, not gone. +{deed.return_hp} HP")
+	if deed.level_up:
+		lines.append(f"Level {deed.level}. Your wounds close.")
+	lines += [f"Achievement earned: {title}" for title in deed.achievements]
+	return "\n".join(lines)
+
+
+def describe_undo(undone):
+	"""A line that stays in the chat, so the reward above is not read as still counted."""
+	text = f"The deed is undone. -{undone.xp} XP, -{undone.coins} coins"
+	if undone.hp:
+		text += f", -{undone.hp} HP"
+	return text + "."
+
+
+# StateFilter(None): during a form the menu button gets the form reminder instead.
+@router.message(StateFilter(None), F.text == "Today")
+async def show_today(message: Message, pool):
+	day = today()
+	habits = await load_habits(pool, message.from_user.id, day)
+	if not habits:
+		await message.answer("You have sworn no oaths. Add one in My habits.")
+		return
+	await message.answer(TITLE, reply_markup=today_kb(habits, day))
+
+
+@router.callback_query(Done.filter())
+async def mark(callback: CallbackQuery, callback_data: Done, pool):
+	day = callback_data.day
+	check_day(day)
+	try:
+		deed = await deeds.mark(pool, callback.from_user.id, callback_data.habit_id, day)
+	except Refusal:
+		# already marked or archived since this message was sent
+		await show_current(callback, pool, day)
+		raise
+
+	await show_current(callback, pool, day)
+	await callback.message.answer(describe(deed))
+	await callback.answer()
+
+
+@router.callback_query(Undo.filter())
+async def undo(callback: CallbackQuery, callback_data: Undo, pool):
+	day = callback_data.day
+	check_day(day)
+	try:
+		undone = await deeds.undo(pool, callback.from_user.id, callback_data.habit_id, day)
+	except Refusal:
+		await show_current(callback, pool, day)
+		raise
+
+	await show_current(callback, pool, day)
+	await callback.message.answer(describe_undo(undone))
+	await callback.answer()

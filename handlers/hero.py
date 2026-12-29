@@ -1,14 +1,30 @@
-from aiogram import Router
+"""Hero: the character sheet."""
+
+from aiogram import F, Router
+from aiogram.filters import StateFilter
+from aiogram.types import Message
+
+from database.habits_repo import get_best_streak
+from database.users_repo import get_user
+from game import MAX_HP, xp_to_next
+from services.achievements import earned
 
 router = Router()
 
-# ФРАЗЫ БОТА (Streakborne). {в скобках} подставить значения.
-#   '{name}, level {level}'
-#   'XP: {xp}/{need}'
-#   'HP: {hp}/100'
-#   'Coins: {coins}'
-#   'Best streak: {best}'
-#
-# КВЕСТ 5: Hero
-# TODO: имя, уровень, XP 40/100, HP 85/100, монеты, Best streak
-# Подумай: best_streak обновляется при закрытии дня. А если текущая серия уже больше?
+
+@router.message(StateFilter(None), F.text == "Hero")
+async def show_hero(message: Message, pool):
+	async with pool.acquire() as conn:
+		hero = await get_user(conn, message.from_user.id)
+		best = await get_best_streak(conn, message.from_user.id)
+		titles = await earned(conn, message.from_user.id)
+
+	await message.answer(
+		f"{hero['name']}, level {hero['level']}\n"
+		f"Class: {hero['hero_class']}\n"
+		f"XP: {hero['xp']}/{xp_to_next(hero['level'])}\n"
+		f"HP: {hero['hp']}/{MAX_HP}\n"
+		f"Coins: {hero['coins']}\n"
+		f"Best streak: {best}\n"
+		f"Achievements: {', '.join(titles) or 'none yet'}"
+	)

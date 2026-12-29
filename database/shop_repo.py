@@ -1,20 +1,65 @@
-# КВЕСТ 7. Магазин и инвентарь. ТЗ, раздел 8: "не уйти в минус".
+"""Queries for the items and inventory tables. Coins and quantities never go below zero."""
 
 
 async def get_items(conn):
-	pass
+	return await conn.fetch("select * from items order by price")
+
+
+async def get_item(conn, item_id):
+	return await conn.fetchrow("select * from items where id = $1", item_id)
 
 
 async def buy_item(conn, user_id, item_id):
-	# TODO: списать монеты (update ... where coins >= $2 returning),
-	#   добавить в inventory (on conflict ... do update set quantity = ...)
-	# Подумай: где должна открываться транзакция?
-	pass
+	"""Run inside a transaction. Return False if there are not enough coins."""
+	# the condition and the payment are one query, so two taps cannot overspend
+	coins = await conn.fetchval(
+		"""
+		update users set coins = users.coins - items.price
+		from items
+		where items.id = $2 and users.telegram_id = $1 and users.coins >= items.price
+		returning users.coins
+		""",
+		user_id,
+		item_id,
+	)
+	if coins is None:
+		return False
+	await conn.execute(
+		"""
+		insert into inventory (user_id, item_id, quantity)
+		values ($1, $2, 1)
+		on conflict (user_id, item_id) do update set quantity = inventory.quantity + 1
+		""",
+		user_id,
+		item_id,
+	)
+	return True
 
 
 async def use_item(conn, user_id, code):
-	pass
+	"""Spend one item. Return False if the player has none."""
+	left = await conn.fetchval(
+		"""
+		update inventory set quantity = quantity - 1
+		from items
+		where items.id = inventory.item_id and items.code = $2
+			and inventory.user_id = $1 and inventory.quantity > 0
+		returning inventory.quantity
+		""",
+		user_id,
+		code,
+	)
+	return left is not None
 
 
 async def get_inventory(conn, user_id):
-	pass
+	return await conn.fetch(
+		"""
+		select i.code, i.title, v.quantity
+		from inventory v
+		join items i on i.id = v.item_id
+		where v.user_id = $1 and v.quantity > 0
+		order by i.price
+		""",
+		user_id,
+	)

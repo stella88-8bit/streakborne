@@ -1,0 +1,118 @@
+"""Marking a habit as done, and taking the mark back."""
+
+from dataclasses import dataclass, field
+from datetime import timedelta
+
+import game
+from database.habits_repo import get_habit, has_habit_before, set_streak
+from database.logs_repo import add_log, count_logs, delete_log, get_log
+from database.users_repo import lock_user, save_progress
+from services.achievements import award
+from services.refusal import Refusal
+from texts import COLD_BUTTON, NOT_AWAKENED, NOT_YOURS
+
+
+@dataclass
+class Deed:
+	"""What one mark gave the player."""
+
+	xp: int
+	coins: int
+	streak: int
+	level: int
+	level_up: bool
+	return_hp: int
+	achievements: list = field(default_factory=list)
+
+
+@dataclass
+class Undone:
+	"""What one Undo really took back."""
+
+	xp: int
+	coins: int
+	hp: int
+
+
+async def lock_open_day(conn, user_id, habit_id, day):
+	"""Lock the hero and return (hero, habit), if this day can still be changed."""
+	hero = await lock_user(conn, user_id)
+	if not hero:
+		raise Refusal(NOT_AWAKENED)
+	# midnight may have passed while we waited for the lock: that day is already judged
+	if hero["checked_day"] >= day:
+		raise Refusal(COLD_BUTTON, alert=False)
+	habit = await get_habit(conn, user_id, habit_id)
+	if not habit:
+		raise Refusal(NOT_YOURS)
+	return hero, habit
+
+
+async def is_comeback(conn, user_id, day):
+	"""Is this the first mark after two empty days on which habits were missed?"""
+	for days_back in (0, 1, 2):
+		if await count_logs(conn, user_id, day - timedelta(days=days_back)):
+			return False
+	# a habit older than both days was missed on each of them
+	return await has_habit_before(conn, user_id, day - timedelta(days=2))
+
+
+async def mark(pool, user_id, habit_id, day):
+	"""Mark a habit as done and reward the hero. Return a Deed."""
+	# the mark, the streak and the hero change together or not at all
+	async with pool.acquire() as conn, conn.transaction():
+		hero, habit = await lock_open_day(conn, user_id, habit_id, day)
+
+		# the streak bonus already counts this mark
+		streak = habit["streak"] + 1
+		xp, coins = game.reward(habit["difficulty"], streak, hero["hero_class"])
+		if hero["double_day"] == day:
+			xp *= 2
+		level, new_xp, level_up = game.add_xp(hero["level"], hero["xp"], xp)
+
+		hp = hero["hp"]
+		if await is_comeback(conn, user_id, day):
+			hp = game.heal(hp, game.RETURN_HP)
+		# the real gain, which is smaller near the maximum: Undo takes back exactly this
+		return_hp = hp - hero["hp"]
+
+		if not await add_log(conn, habit_id, day, xp, coins, level_up, return_hp):
+			raise Refusal("This deed is already done.", alert=False)
+		await set_streak(conn, user_id, habit_id, streak)
+		await save_progress(
+			conn,
+			user_id,
+			level,
+			new_xp,
+			game.MAX_HP if level_up else hp,
+			hero["coins"] + coins,
+		)
+		achievements = await award(conn, user_id, streak, level)
+
+	return Deed(xp, coins, streak, level, level_up, return_hp, achievements)
+
+
+async def undo(pool, user_id, habit_id, day):
+	"""Delete today's mark and take back what it gave, except achievements. Return Undone."""
+	async with pool.acquire() as conn, conn.transaction():
+		hero, habit = await lock_open_day(conn, user_id, habit_id, day)
+		log = await get_log(conn, habit_id, day)
+		if not log:
+			raise Refusal(COLD_BUTTON, alert=False)
+		if not game.can_undo(hero, log):
+			raise Refusal("What is done cannot be undone.")
+
+		# a hero is never left dead, so less HP may be taken than the mark gave
+		hp = max(hero["hp"] - log["hp"], 1)
+		await delete_log(conn, habit_id, day)
+		await set_streak(conn, user_id, habit_id, max(habit["streak"] - 1, 0))
+		await save_progress(
+			conn,
+			user_id,
+			hero["level"],
+			hero["xp"] - log["xp"],
+			hp,
+			hero["coins"] - log["coins"],
+		)
+
+	return Undone(log["xp"], log["coins"], hero["hp"] - hp)
