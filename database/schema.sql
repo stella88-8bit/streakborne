@@ -70,3 +70,14 @@ create table if not exists achievements(
 	got_at timestamp not null default now(),
 	primary key (user_id, code)
 );
+
+-- One row: the last moment the bot was known to be running.
+create table if not exists pulse(
+	id int primary key check (id = 1),
+	seen_at timestamptz not null
+);
+
+-- Days whose midnight the bot slept through. Nobody is judged for them.
+create table if not exists offline_days(
+	day date primary key
+);

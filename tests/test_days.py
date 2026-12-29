@@ -1,9 +1,13 @@
 import asyncio
+import unittest
+from datetime import datetime, time
 from unittest.mock import patch
 
 from aiogram.exceptions import TelegramForbiddenError, TelegramRetryAfter
 
-from services import reminders
+import clock
+from clock import GAME_ZONE
+from services import reminders, scheduler
 from services.days import close_days
 from services.reminders import send_reminders
 from tests.support import BotTestCase, days_ago
@@ -27,6 +31,7 @@ class CloseDaysTest(BotTestCase):
 		await self.add_hero(checked=2)
 		kept = await self.add_habit("easy", streak=3)
 		missed = await self.add_habit("hard", streak=5)
+		await self.add_mark(kept, 2)
 		await self.add_mark(kept, 1)
 		self.assertEqual(await self.close(), ["Dawn. Yesterday: 1 of 2, -15 HP"])
 		self.assertEqual((await self.hero())["hp"], 85)
@@ -36,7 +41,9 @@ class CloseDaysTest(BotTestCase):
 
 	async def test_a_day_is_closed_only_once(self):
 		await self.add_hero(checked=2)
-		await self.add_mark(await self.add_habit("easy"), 1)
+		kept = await self.add_habit("easy")
+		await self.add_mark(kept, 2)
+		await self.add_mark(kept, 1)
 		await self.add_habit("hard")
 		await asyncio.gather(*(close_days(self.bot, self.pool) for _ in range(5)))
 		await close_days(self.bot, self.pool)
@@ -69,10 +76,10 @@ class CloseDaysTest(BotTestCase):
 		hero = await self.hero()
 		self.assertEqual((hero["hp"], hero["checked_day"]), (90, days_ago(1)))
 
-	async def test_sleepy_day_does_not_spend_a_shield(self):
+	async def test_sleepy_day_does_not_waste_a_shield(self):
 		await self.add_hero(checked=2)
 		await self.give("shield")
-		await self.add_habit(streak=2)
+		await self.add_habit(streak=0)
 		self.assertEqual(await self.close(), [])
 		self.assertEqual(await self.left("shield"), 1)
 
@@ -180,3 +187,104 @@ class RemindersTest(BotTestCase):
 		self.assertIn("Well hunted.", replies[0])
 		redrawn = [c for c in self.telegram.calls if type(c).__name__ == "EditMessageReplyMarkup"]
 		self.assertEqual(redrawn[0].reply_markup.inline_keyboard[0][0].text, "✅ Read")
+
+
+class DowntimeTest(BotTestCase):
+	async def run_jobs(self, days_back, hour=12, minute=0):
+		"""Run the background jobs as they run at that moment."""
+		moment = datetime.combine(days_ago(days_back), time(hour, minute), GAME_ZONE)
+		self.telegram.calls.clear()
+		with patch.object(clock, "now", lambda: moment):
+			for job in scheduler.JOBS:
+				await job(self.bot, self.pool)
+		return self.telegram.texts
+
+	async def test_no_penalty_for_days_the_bot_was_off(self):
+		await self.add_hero(checked=4)
+		habit_id = await self.add_habit(streak=5)
+		await self.run_jobs(3)
+		self.assertEqual(await self.run_jobs(0, hour=0, minute=30), [])
+		hero = await self.hero()
+		self.assertEqual((hero["hp"], hero["checked_day"]), (100, days_ago(1)))
+		self.assertEqual((await self.habit(habit_id))["streak"], 5)
+
+	async def test_a_short_restart_at_midnight_is_not_downtime(self):
+		await self.add_hero(checked=2)
+		await self.add_mark(await self.add_habit(), 2)
+		await self.run_jobs(1, hour=23, minute=59)
+		self.assertEqual(await self.run_jobs(0, hour=0), ["Dawn. Yesterday: 0 of 1, -10 HP"])
+
+	async def test_a_tap_made_before_the_jobs_is_not_punished_either(self):
+		await self.add_hero(checked=3)
+		habit_id = await self.add_habit(streak=4)
+		await self.add_mark(habit_id, 3)
+		await self.run_jobs(2)
+		texts = await self.tap(f"done_{habit_id}_{days_ago(0)}")
+		self.assertIn("streak 5.", texts[0])
+		self.assertEqual((await self.hero())["hp"], 100)
+
+	async def test_downtime_is_not_an_absence_to_return_from(self):
+		await self.add_hero(checked=4, hp=50)
+		habit_id = await self.add_habit()
+		await self.add_mark(habit_id, 3)
+		await self.run_jobs(3)
+		texts = await self.tap(f"done_{habit_id}_{days_ago(0)}")
+		self.assertNotIn("flame", texts[0])
+		self.assertEqual((await self.hero())["hp"], 50)
+
+	async def test_a_day_the_bot_was_off_does_not_soften_the_next_one(self):
+		await self.add_hero(checked=3)
+		await self.add_mark(await self.add_habit(), 3)
+		await self.run_jobs(2, hour=22)
+		await self.run_jobs(1, hour=8)
+		await self.run_jobs(1, hour=23, minute=59)
+		self.assertEqual(await self.run_jobs(0, hour=0), ["Dawn. Yesterday: 0 of 1, -10 HP"])
+
+
+class GentleDayTest(BotTestCase):
+	async def close(self):
+		self.telegram.calls.clear()
+		await close_days(self.bot, self.pool)
+		return self.telegram.texts
+
+	async def test_coming_back_with_one_deed_is_not_punished(self):
+		await self.add_hero(checked=2, hp=50)
+		habits = [await self.add_habit(title=f"Deed {n}") for n in range(5)]
+		await self.add_mark(habits[0], 1)
+		self.assertEqual(await self.close(), ["Dawn. Yesterday: 1 of 5, -0 HP"])
+		self.assertEqual((await self.hero())["hp"], 50)
+
+	async def test_a_shield_in_the_bag_saves_the_streak_on_the_second_empty_day(self):
+		await self.add_hero(checked=3)
+		await self.give("shield", 2)
+		habit_id = await self.add_habit(streak=30)
+		await self.add_mark(habit_id, 3)
+		self.assertEqual(
+			await self.close(),
+			[
+				"Dawn. Yesterday: 0 of 1, -0 HP",
+				"Your shield took the blow.",
+				"Your shield took the blow.",
+			],
+		)
+		self.assertEqual((await self.habit(habit_id))["streak"], 30)
+		self.assertEqual(await self.left("shield"), 0)
+
+
+class SchedulerTest(unittest.IsolatedAsyncioTestCase):
+	async def test_the_jobs_run_at_the_start_of_every_minute(self):
+		naps = []
+
+		async def nap(seconds):
+			naps.append(seconds)
+			raise asyncio.CancelledError
+
+		moment = datetime.combine(days_ago(0), time(23, 58, 59, 900_000), GAME_ZONE)
+		with (
+			patch.object(scheduler, "JOBS", ()),
+			patch.object(clock, "now", lambda: moment),
+			patch.object(scheduler.asyncio, "sleep", nap),
+			self.assertRaises(asyncio.CancelledError),
+		):
+			await scheduler.run_forever(None, None)
+		self.assertAlmostEqual(naps[0], 0.1, places=3)

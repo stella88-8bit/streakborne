@@ -19,14 +19,38 @@ class ShopTest(BotTestCase):
 	async def test_coins_never_go_below_zero(self):
 		await self.add_hero(coins=120)
 		potion = await self.value("select id from items where code = 'potion'")
-		await asyncio.gather(*(self.tap(f"buy_{potion}") for _ in range(5)))
+		await asyncio.gather(*(self.tap(f"buy_{potion}_0") for _ in range(5)))
+		await self.tap(f"buy_{potion}_1")
 		self.assertEqual((await self.hero())["coins"], 20)
 		self.assertEqual(await self.left("potion"), 2)
-		self.assertEqual(await self.tap(f"buy_{potion}"), ["Not enough coins, hunter."])
+		self.assertEqual(await self.tap(f"buy_{potion}_2"), ["Not enough coins, hunter."])
+
+	def shelf_button(self, row):
+		"""The data of a button in the shop message the bot has just sent or redrawn."""
+		keyboard = next(
+			c.reply_markup for c in self.telegram.calls if getattr(c, "reply_markup", None)
+		)
+		return keyboard.inline_keyboard[row][0].callback_data
+
+	async def test_impatient_taps_on_one_button_buy_one_item(self):
+		await self.add_hero(coins=500)
+		await self.say("Shop")
+		shield = self.shelf_button(1)
+		for _ in range(5):
+			await self.tap(shield)
+		self.assertEqual((await self.hero())["coins"], 420)
+		self.assertEqual(await self.left("shield"), 1)
+
+	async def test_the_redrawn_button_buys_one_more(self):
+		await self.add_hero(coins=500)
+		await self.say("Shop")
+		await self.tap(self.shelf_button(1))
+		await self.tap(self.shelf_button(1))
+		self.assertEqual(await self.left("shield"), 2)
 
 	async def test_unknown_item(self):
 		await self.add_hero(coins=120)
-		self.assertEqual(await self.tap("buy_999"), ["This button has gone cold."])
+		self.assertEqual(await self.tap("buy_999_0"), ["This button has gone cold."])
 
 	async def test_potion(self):
 		await self.add_hero(hp=80)

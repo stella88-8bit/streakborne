@@ -112,7 +112,7 @@ class DeedsTest(BotTestCase):
 		await self.add_hero(coins=45)
 		habit_id = await self.add_habit(age=0)
 		await self.mark(habit_id)
-		await self.tap("buy_1")
+		await self.tap("buy_1_0")
 		self.assertEqual(await self.undo(habit_id), ["What is done cannot be undone."])
 
 	async def test_comeback_heals_once_and_undo_takes_it_back(self):
@@ -121,8 +121,25 @@ class DeedsTest(BotTestCase):
 		self.assertIn("The flame is low, not gone. +10 HP", (await self.mark(first))[0])
 		self.assertNotIn("flame", (await self.mark(second))[0])
 		self.assertEqual((await self.hero())["hp"], 100)
-		self.assertEqual(await self.undo(first), ["The deed is undone. -20 XP, -12 coins, -10 HP."])
+		# the second deed keeps the bonus, until it is undone too
+		self.assertEqual(await self.undo(first), ["The deed is undone. -20 XP, -12 coins."])
+		self.assertEqual(
+			await self.undo(second), ["The deed is undone. -20 XP, -12 coins, -10 HP."]
+		)
 		self.assertEqual((await self.hero())["hp"], 90)
+
+	async def test_undo_and_redo_keep_the_comeback_bonus(self):
+		await self.add_hero(hp=50)
+		first, second = await self.add_habit(), await self.add_habit(title="Run")
+		await self.mark(first)
+		await self.mark(second)
+		await self.undo(first)
+		await self.mark(first)
+		self.assertEqual((await self.hero())["hp"], 70)
+		# the bonus leaves only with the last mark of the day
+		await self.undo(first)
+		await self.undo(second)
+		self.assertEqual((await self.hero())["hp"], 50)
 
 	async def test_achievement_is_given_once(self):
 		await self.add_hero()

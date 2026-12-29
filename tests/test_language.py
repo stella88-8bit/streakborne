@@ -99,10 +99,31 @@ class ChoiceTest(LanguageCase):
 		await self.tap("lang_en")
 		self.assertTrue((await self.say("/top"))[0].startswith("Mightiest hunters:"))
 
+	async def test_the_language_can_be_picked_before_the_start(self):
+		await self.say("/language")
+		self.assertIn("Как тебя зовут", (await self.tap("lang_ru"))[0])
+		self.assertIn("Воин", (await self.say("Aziz"))[0])
+
+	async def test_the_language_can_be_changed_at_the_name_question(self):
+		await self.say("/start")
+		await self.tap("lang_en")
+		await self.say("/language")
+		self.assertIn("Как тебя зовут", (await self.tap("lang_ru"))[0])
+		self.assertIn("Воин", (await self.say("Aziz"))[0])
+
+	async def test_the_language_can_be_changed_at_the_class_question(self):
+		await self.say("/start")
+		await self.tap("lang_en")
+		await self.say("Aziz")
+		self.assertIn("Воин", (await self.tap("lang_ru"))[0])
+		await self.tap("class_mage")
+		hero = await self.hero()
+		self.assertEqual((hero["name"], hero["language"]), ("Aziz", "ru"))
+
 	async def test_refusals_and_ready_habits_follow_the_language(self):
 		await self.add_hero(language="ru")
 		potion = await self.value("select id from items where code = 'potion'")
-		self.assertEqual(await self.tap(f"buy_{potion}"), ["Не хватает монет, охотник."])
+		self.assertEqual(await self.tap(f"buy_{potion}_0"), ["Не хватает монет, охотник."])
 		self.assertIn("Прочитать 10 страниц", (await self.tap("ready_read"))[0])
 		self.assertEqual(await self.tap("ready_read"), ["Эта клятва уже дана."])
 		# the same habit in the other language is still the same habit

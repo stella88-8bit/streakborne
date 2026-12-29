@@ -62,7 +62,7 @@ The primary key `(habit_id, day)` makes a double reward impossible, whatever the
 
 ### Two languages
 
-The English phrase in the code is the key, `ru.py` holds the Russian one, and `tr()` picks by the language of the current player. `LanguageMiddleware` sets it for every update. Messages the bot sends on its own (the reminder, the dawn report, the greeting after a restart) take it from the hero with `speak()`. Values in the database stay English and are translated when shown, so changing the language changes no data.
+The English phrase in the code is the key, `ru.py` holds the Russian one, and `tr()` picks by the language of the current player. `LanguageMiddleware` sets it for every update. Messages the bot sends on its own (the reminder and the dawn report) take it from the hero with `speak()`. Values in the database stay English and are translated when shown, so changing the language changes no data.
 
 ### Closing a day
 
@@ -72,7 +72,9 @@ The English phrase in the code is the key, `ru.py` holds the Russian one, and `t
 - after a week offline the bot catches up day by day;
 - a crash in the middle loses only the current day, which is then repeated.
 
-The background job does this once a minute. `HeroMiddleware` does it too, because right after midnight a player may be faster than the job. A mark for a day that is already closed is refused.
+`services/pulse.py` writes down every minute that the bot is running. After a silence of more than five minutes, the days whose midnight fell into it go to `offline_days`, and nobody is judged for them. `close_user` checks the pulse first, so a tap that arrives right after a restart cannot outrun it.
+
+The background job does this at the start of every minute. `HeroMiddleware` does it too, because right after midnight a player may be faster than the job. A mark for a day that is already closed is refused.
 
 ### Messages go out after the commit
 

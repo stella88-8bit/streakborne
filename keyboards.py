@@ -168,10 +168,16 @@ def today_kb(habits, day):
 
 
 def shop_kb(items):
+	"""items come from get_shelf: each one says how many the player has."""
 	label = N_("{item} - {price} coins")
 	return inline_kb(
 		[
-			[(tr(label, item=tr(item["title"]), price=item["price"]), Buy(item_id=item["id"]))]
+			[
+				(
+					tr(label, item=tr(item["title"]), price=item["price"]),
+					Buy(item_id=item["id"], owned=item["owned"]),
+				)
+			]
 			for item in items
 		]
 	)

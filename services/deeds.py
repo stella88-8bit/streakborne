@@ -1,14 +1,20 @@
 """Marking a habit as done, and taking the mark back."""
 
 from dataclasses import dataclass, field
-from datetime import timedelta
 
 import game
 from database.habits_repo import get_habit, has_habit_before, set_streak
-from database.logs_repo import add_log, count_logs, delete_log, get_log
+from database.logs_repo import (
+	add_log,
+	count_logs,
+	delete_log,
+	get_log,
+	move_return_hp,
+)
 from database.users_repo import lock_user, save_progress
 from i18n import tr
 from services.achievements import award
+from services.pulse import day_before
 from services.refusal import Refusal
 from texts import COLD_BUTTON, NOT_AWAKENED, NOT_YOURS
 
@@ -53,11 +59,13 @@ async def lock_open_day(conn, user_id, habit_id, day):
 
 async def is_comeback(conn, user_id, day):
 	"""Is this the first mark after two empty days on which habits were missed?"""
-	for days_back in (0, 1, 2):
-		if await count_logs(conn, user_id, day - timedelta(days=days_back)):
+	last = await day_before(conn, user_id, day)
+	earlier = await day_before(conn, user_id, last)
+	for checked in (day, last, earlier):
+		if await count_logs(conn, user_id, checked):
 			return False
 	# a habit older than both days was missed on each of them
-	return await has_habit_before(conn, user_id, day - timedelta(days=2))
+	return await has_habit_before(conn, user_id, earlier)
 
 
 async def mark(pool, user_id, habit_id, day):
@@ -107,9 +115,12 @@ async def undo(pool, user_id, habit_id, day):
 		if not game.can_undo(hero, log):
 			raise Refusal(tr("What is done cannot be undone."))
 
-		# a hero is never left dead, so less HP may be taken than the mark gave
-		hp = max(hero["hp"] - log["hp"], 1)
 		await delete_log(conn, habit_id, day)
+		hp = hero["hp"]
+		# the comeback bonus stays while another mark of the day can carry it
+		if log["hp"] and not await move_return_hp(conn, user_id, day, log["hp"]):
+			# a hero is never left dead, so less HP may be taken than the mark gave
+			hp = max(hp - log["hp"], 1)
 		await set_streak(conn, user_id, habit_id, max(habit["streak"] - 1, 0))
 		await save_progress(
 			conn,

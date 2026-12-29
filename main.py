@@ -13,7 +13,8 @@ from config import load_settings
 from database.db import create_tables, get_pool
 from handlers import build_router
 from middlewares import LanguageMiddleware
-from services.greeting import greet
+
+# from services.greeting import greet
 from services.menu import set_chat_menu, set_menu
 from services.scheduler import run_forever
 from texts import COMMANDS
@@ -61,7 +62,8 @@ async def main():
 		# a task runs next to polling; awaiting the endless loop here would block the bot
 		background = [
 			asyncio.create_task(run_forever(bot, pool)),
-			asyncio.create_task(greet(bot, pool, settings.admin_ids)),
+			# the "I am back" message is switched off: restore this line and the import above
+			# asyncio.create_task(greet(bot, pool, settings.admin_ids)),
 		]
 		try:
 			# aiogram passes "pool" to every handler that has a parameter with this name

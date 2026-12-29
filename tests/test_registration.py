@@ -79,7 +79,7 @@ class RegistrationTest(BotTestCase):
 		menu = ("✅ Today", "📋 Habits", "🧙 Hero", "🛒 Shop")
 		for text in (*menu, "/inventory", "/stats", "/top", "/remind"):
 			self.assertEqual(await self.say(text), ["You have not awakened. Send /start"], text)
-		buttons = ("add_habit", "ready_read", "buy_1", "use_potion", "arch_1", "drop_1")
+		buttons = ("add_habit", "ready_read", "buy_1_0", "use_potion", "arch_1", "drop_1")
 		for data in (*buttons, "habits_archive", "open_stats", "remind_off"):
 			self.assertEqual(await self.tap(data), ["You have not awakened. Send /start"], data)
 

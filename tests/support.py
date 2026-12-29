@@ -13,7 +13,7 @@ from database.db import create_tables, get_pool
 from main import create_bot, create_dispatcher
 
 TEST_DATABASE_URL = os.getenv("TEST_DATABASE_URL")
-TABLES = "habit_logs, inventory, achievements, habits, users"
+TABLES = "habit_logs, inventory, achievements, habits, users, pulse, offline_days"
 
 # routers can be attached only once, so all tests share one dispatcher
 dispatcher = create_dispatcher()

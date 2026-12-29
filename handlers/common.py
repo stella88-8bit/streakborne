@@ -85,14 +85,19 @@ async def pick_language(
 		await callback.message.answer(
 			tr("Now I speak English."), reply_markup=main_kb(user_id in admins)
 		)
-	elif await state.get_state() == Register.language.state:
-		await state.update_data(language=callback_data.code)
-		await state.set_state(Register.name)
-		await callback.message.answer(
-			tr("The night is long, stranger. What is your name, hunter?"), reply_markup=cancel_kb()
-		)
 	else:
-		raise Refusal(tr(COLD_BUTTON), alert=False)
+		# without a hero the choice waits in the form, whatever step it is at
+		step = await state.get_state()
+		await state.update_data(language=callback_data.code)
+		if step == Register.hero_class.state:
+			await callback.message.answer(tr(CHOOSE_PATH), reply_markup=class_kb())
+		else:
+			# the first step, or no /start yet: the name is the next question
+			await state.set_state(Register.name)
+			await callback.message.answer(
+				tr("The night is long, stranger. What is your name, hunter?"),
+				reply_markup=cancel_kb(),
+			)
 	await callback.answer()
 
 

@@ -153,6 +153,7 @@ RU = {
 	"{item} is yours.": "Теперь у тебя есть: {item}.",
 	"It works by itself.": "Действует само.",
 	"Not enough coins, hunter.": "Не хватает монет, охотник.",
+	"The shelf has changed. Tap again to buy.": "Полка изменилась. Нажми ещё раз, чтобы купить.",
 	"You have no wounds to close.": "Ран нет, лечить нечего.",
 	"Warmth returns. HP: {hp}/{max}": "Тепло возвращается. HP: {hp}/{max}",
 	"XP is already doubled tonight.": "XP этой ночью уже удвоен.",
@@ -276,15 +277,19 @@ RU = {
 	(
 		"A day ends at midnight in Dushanbe (UTC+5). Then you get the dawn report.\n\n"
 		"Each missed habit costs HP and resets its streak. A shield takes one miss by itself.\n"
-		"A second fully empty day in a row costs no HP, but streaks still reset.\n"
-		"The first mark after two empty days gives +{back} HP.\n\n"
+		"The day after a fully empty one costs no HP. Streaks still reset there, unless a shield "
+		"saves them.\n"
+		"The first mark after two empty days gives +{back} HP.\n"
+		"If the bot itself was off at midnight, that day is not counted against you.\n\n"
 		"At 0 HP you lose all XP and half your coins, keep your level and rise with {max} HP."
 	): (
 		"День кончается в полночь по Душанбе (UTC+5). Потом приходит отчёт на рассвете.\n\n"
 		"Каждая пропущенная привычка отнимает HP и обнуляет серию. Щит сам принимает один "
 		"пропуск.\n"
-		"Второй полностью пустой день подряд не отнимает HP, но серии всё равно сгорают.\n"
-		"Первая отметка после двух пустых дней даёт +{back} HP.\n\n"
+		"День после полностью пустого не отнимает HP. Серии в нём всё равно сгорают, если их не "
+		"спасёт щит.\n"
+		"Первая отметка после двух пустых дней даёт +{back} HP.\n"
+		"Если в полночь был выключен сам бот, этот день тебе не засчитывается.\n\n"
 		"При 0 HP сгорает весь XP и половина монет, уровень остаётся, и ты встаёшь с {max} HP."
 	),
 	"You choose a class once, when you awaken.": "Класс выбирают один раз, при пробуждении.",

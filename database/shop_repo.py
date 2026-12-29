@@ -5,6 +5,26 @@ async def get_items(conn):
 	return await conn.fetch("select * from items order by price")
 
 
+async def get_shelf(conn, user_id):
+	"""The items of the shop, each with how many of it the player already has."""
+	return await conn.fetch(
+		"""
+		select i.*, coalesce(v.quantity, 0) as owned
+		from items i
+		left join inventory v on v.item_id = i.id and v.user_id = $1
+		order by i.price
+		""",
+		user_id,
+	)
+
+
+async def count_item(conn, user_id, item_id):
+	quantity = await conn.fetchval(
+		"select quantity from inventory where user_id = $1 and item_id = $2", user_id, item_id
+	)
+	return quantity or 0
+
+
 async def get_item(conn, item_id):
 	return await conn.fetchrow("select * from items where id = $1", item_id)
 

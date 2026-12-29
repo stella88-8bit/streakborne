@@ -108,8 +108,10 @@ def midnight_page():
 	text = N_(
 		"A day ends at midnight in Dushanbe (UTC+5). Then you get the dawn report.\n\n"
 		"Each missed habit costs HP and resets its streak. A shield takes one miss by itself.\n"
-		"A second fully empty day in a row costs no HP, but streaks still reset.\n"
-		"The first mark after two empty days gives +{back} HP.\n\n"
+		"The day after a fully empty one costs no HP. Streaks still reset there, unless a shield "
+		"saves them.\n"
+		"The first mark after two empty days gives +{back} HP.\n"
+		"If the bot itself was off at midnight, that day is not counted against you.\n\n"
 		"At 0 HP you lose all XP and half your coins, keep your level and rise with {max} HP."
 	)
 	return tr(text, back=game.RETURN_HP, max=game.MAX_HP)

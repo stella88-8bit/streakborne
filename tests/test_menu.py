@@ -26,6 +26,11 @@ class MenuCase(BotTestCase):
 	def data(self):
 		return [data for _, data in self.buttons()]
 
+	def reply_data(self):
+		"""The buttons of the new message only, not of a redrawn one."""
+		reply = next(c for c in self.telegram.calls if type(c).__name__ == "SendMessage")
+		return [b.callback_data for row in reply.reply_markup.inline_keyboard for b in row]
+
 
 class ReplyKeyboardTest(MenuCase):
 	async def test_today_has_its_own_row(self):
@@ -171,13 +176,13 @@ class ShopButtonsTest(MenuCase):
 	async def test_a_bought_item_can_be_used_at_once(self):
 		await self.add_hero(coins=500, hp=50)
 		potion = await self.value("select id from items where code = 'potion'")
-		await self.tap(f"buy_{potion}")
-		self.assertEqual(self.data(), ["use_potion", "open_inventory"])
+		await self.tap(f"buy_{potion}_0")
+		self.assertEqual(self.reply_data(), ["use_potion", "open_inventory"])
 		shield = await self.value("select id from items where code = 'shield'")
 		self.assertEqual(
-			(await self.tap(f"buy_{shield}"))[0], "Shield is yours. It works by itself."
+			(await self.tap(f"buy_{shield}_0"))[0], "Shield is yours. It works by itself."
 		)
-		self.assertEqual(self.data(), ["open_inventory"])
+		self.assertEqual(self.reply_data(), ["open_inventory"])
 
 
 class CurrentPageTest(MenuCase):

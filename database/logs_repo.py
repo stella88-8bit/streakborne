@@ -46,6 +46,28 @@ async def delete_log(conn, habit_id, day):
 	await conn.execute("delete from habit_logs where habit_id = $1 and day = $2", habit_id, day)
 
 
+async def move_return_hp(conn, user_id, day, hp):
+	"""Hand the comeback bonus to another mark of the day. Return False if there is none."""
+	moved = await conn.fetchval(
+		"""
+		update habit_logs set hp = $3
+		where day = $2 and habit_id = (
+			select l.habit_id
+			from habit_logs l
+			join habits h on h.id = l.habit_id
+			where h.user_id = $1 and l.day = $2
+			order by l.habit_id
+			limit 1
+		)
+		returning habit_id
+		""",
+		user_id,
+		day,
+		hp,
+	)
+	return moved is not None
+
+
 async def count_logs(conn, user_id, day):
 	"""Marks on one day, archived habits included."""
 	return await conn.fetchval(

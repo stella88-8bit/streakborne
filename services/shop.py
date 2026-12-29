@@ -2,19 +2,24 @@
 
 import game
 from clock import today
-from database.shop_repo import buy_item, get_item, use_item
+from database.shop_repo import buy_item, count_item, get_item, use_item
 from database.users_repo import lock_user, set_double_day, set_hp
 from i18n import tr
 from services.refusal import Refusal
 from texts import COLD_BUTTON, NOT_AWAKENED
 
 
-async def buy(pool, user_id, item_id):
-	"""Buy one item. Return it."""
+async def buy(pool, user_id, item_id, owned):
+	"""Buy one item, if the player still has as many as the button shows. Return it."""
 	async with pool.acquire() as conn, conn.transaction():
+		# the count is read under the lock, so of several quick taps only one still matches
+		if not await lock_user(conn, user_id):
+			raise Refusal(tr(NOT_AWAKENED))
 		item = await get_item(conn, item_id)
 		if not item:
 			raise Refusal(tr(COLD_BUTTON), alert=False)
+		if await count_item(conn, user_id, item_id) != owned:
+			raise Refusal(tr("The shelf has changed. Tap again to buy."), alert=False)
 		if not await buy_item(conn, user_id, item_id):
 			raise Refusal(tr("Not enough coins, hunter."))
 	return item

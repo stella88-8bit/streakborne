@@ -58,8 +58,10 @@ class Undo(CallbackData, prefix="undo", sep="_"):
 	day: Day
 
 
+# "owned" is how many the player had when the button was drawn, so one button buys only once
 class Buy(CallbackData, prefix="buy", sep="_"):
 	item_id: Id
+	owned: Annotated[int, Field(ge=0)]
 
 
 class Use(CallbackData, prefix="use", sep="_"):
