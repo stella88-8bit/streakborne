@@ -134,7 +134,7 @@ class RemindersTest(BotTestCase):
 
 	async def test_command(self):
 		self.assertEqual(await self.say("/remind 23:59"), ["I will call you at 23:59."])
-		self.assertEqual(await self.say("/remind"), ["Use /remind 09:00 or /remind off."])
+		self.assertIn("Daily call: 23:59.", (await self.say("/remind"))[0])
 		self.assertEqual(await self.say("/remind 25:00"), ["Use /remind 09:00 or /remind off."])
 		self.assertEqual(await self.say("/remind OFF"), ["I will stay silent."])
 		self.assertIsNone((await self.hero())["remind_at"])
@@ -161,3 +161,22 @@ class RemindersTest(BotTestCase):
 
 		with patch.object(reminders, "get_today", fails_once):
 			self.assertEqual(len(await self.remind()), 1)
+
+	async def test_reminder_has_buttons_and_names_the_streak(self):
+		await self.query("update users set remind_at = '00:00' where telegram_id = 1")
+		await self.add_habit(title="Run", streak=5)
+		self.assertEqual(
+			await self.remind(), ["The candle flickers. Unfinished:\nRead\nRun (streak 5)"]
+		)
+		rows = self.telegram.calls[0].reply_markup.inline_keyboard
+		self.assertEqual([[b.text for b in row] for row in rows], [["Read"], ["Run"]])
+
+	async def test_mark_from_the_reminder_redraws_it(self):
+		await self.query("update users set remind_at = '00:00' where telegram_id = 1")
+		await self.remind()
+		sent = self.telegram.calls[0]
+		button = sent.reply_markup.inline_keyboard[0][0]
+		replies = await self.tap(button.callback_data, under=sent.text)
+		self.assertIn("Well hunted.", replies[0])
+		redrawn = [c for c in self.telegram.calls if type(c).__name__ == "EditMessageReplyMarkup"]
+		self.assertEqual(redrawn[0].reply_markup.inline_keyboard[0][0].text, "✅ Read")

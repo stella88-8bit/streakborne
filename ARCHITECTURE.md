@@ -19,9 +19,13 @@ flowchart TD
 | Layer       | Knows about            | Does not know about     |
 | ----------- | ---------------------- | ----------------------- |
 | `handlers/` | messages and buttons   | SQL and game rules      |
-| `services/` | actions, transactions  | keyboards and buttons   |
+| `services/` | actions, transactions  | incoming taps and text  |
 | `game.py`   | numbers                | everything else         |
 | `database/` | SQL                    | rules and Telegram      |
+
+A message the bot sends on its own, such as the reminder, is built in `services/`, with a ready keyboard from `keyboards.py`.
+
+The admin panel is one router (`handlers/admin.py`) with the access check set on the router itself, so no single handler can forget it. Button data can be forged, therefore buttons are checked the same way as commands.
 
 A handler may read data for a screen directly from a repository. Everything that changes the game goes through a service. Registration is the one exception: it is a single `insert`.
 
@@ -38,6 +42,8 @@ The player presses **Read 10 pages** in the Today list.
 
 ## Ideas worth knowing
 
+- **Two kinds of buttons.** A button under the input field sends its own text and leads to a place. A button under a message carries data and acts on what that message shows.
+- **Old keyboards keep working.** A chat keeps the keyboard it was last given, so handlers accept the former name of a button too (`keyboards.TODAY` and its neighbours).
 ### Transactions and the row lock
 
 A mark changes three tables. In one transaction they change together or not at all.
@@ -91,7 +97,7 @@ aiogram takes the first handler that matches. `common` is first, so Cancel and `
 ## How to add things
 
 - **An achievement:** one line in `ACHIEVEMENTS`.
-- **A usable item:** a row in `seed.sql`, a function in `EFFECTS`, and its code in `callbacks.Use` and `inventory_kb`.
+- **A usable item:** a row in `seed.sql`, a function in `EFFECTS`, a line in `texts.ITEM_EFFECTS`, and its code in `callbacks.Use` and `keyboards.USABLE`.
 - **A command:** a handler in `handlers/`, its router in `handlers/__init__.py`, and a line in `HELP`.
 - **A column:** `schema.sql` creates missing tables but never changes existing ones, so an existing database also needs an `alter table`.
 

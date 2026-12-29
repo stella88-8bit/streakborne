@@ -6,7 +6,7 @@ async def get_today(conn, user_id, day):
 	# the day condition sits in "on": in "where" it would hide unmarked habits
 	return await conn.fetch(
 		"""
-		select h.id, h.title, l.habit_id is not null as done
+		select h.id, h.title, h.streak, l.habit_id is not null as done
 		from habits h
 		left join habit_logs l on l.habit_id = h.id and l.day = $2
 		where h.user_id = $1 and h.is_active

@@ -9,14 +9,14 @@ from texts import COLD_BUTTON, NOT_AWAKENED
 
 
 async def buy(pool, user_id, item_id):
-	"""Buy one item. Return its title."""
+	"""Buy one item. Return it."""
 	async with pool.acquire() as conn, conn.transaction():
 		item = await get_item(conn, item_id)
 		if not item:
 			raise Refusal(COLD_BUTTON, alert=False)
 		if not await buy_item(conn, user_id, item_id):
 			raise Refusal("Not enough coins, hunter.")
-	return item["title"]
+	return item
 
 
 async def drink_potion(conn, hero):

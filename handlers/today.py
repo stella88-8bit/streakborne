@@ -8,14 +8,12 @@ from callbacks import Done, Undo
 from clock import today
 from database.logs_repo import get_today
 from handlers.helpers import redraw
-from keyboards import today_kb
+from keyboards import TODAY, add_habit_kb, today_kb
 from services import deeds
 from services.refusal import Refusal
-from texts import COLD_BUTTON
+from texts import COLD_BUTTON, REMINDER_TITLE, TODAY_TITLE
 
 router = Router()
-
-TITLE = "Tonight's hunt:"
 
 
 async def load_habits(pool, user_id, day):
@@ -32,7 +30,8 @@ def check_day(day):
 async def show_current(callback, pool, day):
 	"""Redraw the list under the tapped button: an older message may be out of date."""
 	# "Mark it" under a new habit uses the same button, but that message is not the list
-	if isinstance(callback.message, Message) and callback.message.text == TITLE:
+	text = callback.message.text if isinstance(callback.message, Message) else None
+	if text and text.startswith((TODAY_TITLE, REMINDER_TITLE)):
 		habits = await load_habits(pool, callback.from_user.id, day)
 		await redraw(callback, today_kb(habits, day))
 
@@ -44,6 +43,9 @@ def describe(deed):
 		lines.append(f"The flame is low, not gone. +{deed.return_hp} HP")
 	if deed.level_up:
 		lines.append(f"Level {deed.level}. Your wounds close.")
+	if deed.new_limits:
+		active, new_per_day = deed.new_limits
+		lines.append(f"Your oaths grow: {active} at once, {new_per_day} new a day.")
 	lines += [f"Achievement earned: {title}" for title in deed.achievements]
 	return "\n".join(lines)
 
@@ -57,14 +59,14 @@ def describe_undo(undone):
 
 
 # StateFilter(None): during a form the menu button gets the form reminder instead.
-@router.message(StateFilter(None), F.text == "Today")
+@router.message(StateFilter(None), F.text.in_(TODAY))
 async def show_today(message: Message, pool):
 	day = today()
 	habits = await load_habits(pool, message.from_user.id, day)
 	if not habits:
-		await message.answer("You have sworn no oaths. Add one in My habits.")
+		await message.answer("You have sworn no oaths.", reply_markup=add_habit_kb())
 		return
-	await message.answer(TITLE, reply_markup=today_kb(habits, day))
+	await message.answer(TODAY_TITLE, reply_markup=today_kb(habits, day))
 
 
 @router.callback_query(Done.filter())

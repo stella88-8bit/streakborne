@@ -19,6 +19,16 @@ RULES = {
 	"hard": Rule(xp=35, coins=15, damage=15),
 }
 
+
+class Limits(NamedTuple):
+	active: int
+	new_per_day: int
+
+
+# what a new hero may carry, and how often both limits grow by one
+BASE_LIMITS = Limits(active=30, new_per_day=9)
+LEVELS_PER_SLOT = 3
+
 HERO_CLASSES = ("Warrior", "Mage", "Rogue")
 
 MAX_HP = 100
@@ -29,6 +39,12 @@ RETURN_HP = 20
 
 def xp_to_next(level):
 	return 100 * level
+
+
+def habit_limits(level):
+	"""One more oath of each kind at levels 3, 6, 9 and so on."""
+	bonus = level // LEVELS_PER_SLOT
+	return Limits(BASE_LIMITS.active + bonus, BASE_LIMITS.new_per_day + bonus)
 
 
 def reward(difficulty, streak, hero_class=None):

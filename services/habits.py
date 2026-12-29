@@ -1,5 +1,6 @@
 """Adding and archiving habits."""
 
+import game
 from clock import today
 from database.habits_repo import (
 	add_habit,
@@ -8,20 +9,19 @@ from database.habits_repo import (
 	count_created,
 	has_active_habit,
 )
-from database.users_repo import lock_user
+from database.users_repo import get_user, lock_user
 from services.refusal import Refusal
 from texts import NOT_AWAKENED, NOT_YOURS
-
-MAX_ACTIVE = 10
-MAX_NEW_PER_DAY = 3
 
 
 async def check_limits(conn, user_id, day):
 	"""Refuse if the player cannot add one more habit."""
-	if await count_active(conn, user_id) >= MAX_ACTIVE:
-		raise Refusal(f"You already carry {MAX_ACTIVE} oaths.")
-	if await count_created(conn, user_id, day) >= MAX_NEW_PER_DAY:
-		raise Refusal(f"No more than {MAX_NEW_PER_DAY} new oaths in one day.")
+	hero = await get_user(conn, user_id)
+	limits = game.habit_limits(hero["level"])
+	if await count_active(conn, user_id) >= limits.active:
+		raise Refusal(f"You already carry {limits.active} oaths.")
+	if await count_created(conn, user_id, day) >= limits.new_per_day:
+		raise Refusal(f"No more than {limits.new_per_day} new oaths in one day.")
 
 
 async def swear(pool, user_id, title, difficulty, unique=False):

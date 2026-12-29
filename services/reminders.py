@@ -1,11 +1,17 @@
 """The daily reminder about unfinished habits."""
 
 import logging
+from datetime import time
 
 from clock import now
 from database.logs_repo import get_today
 from database.users_repo import claim_reminders, set_reminder
+from keyboards import today_kb
 from services.notify import notify
+from texts import REMINDER_TITLE
+
+# a new hero is called in the evening, while the streaks can still be saved
+DEFAULT_REMIND_AT = time(21)
 
 
 async def schedule_reminder(pool, user_id, remind_at):
@@ -31,8 +37,19 @@ async def send_reminders(bot, pool):
 
 
 async def remind(bot, pool, user_id, day):
+	"""Call a player if something is unfinished. Return True if there was something."""
 	async with pool.acquire() as conn:
 		habits = await get_today(conn, user_id, day)
-	left = [habit["title"] for habit in habits if not habit["done"]]
+	left = [describe(habit) for habit in habits if not habit["done"]]
 	if left:
-		await notify(bot, user_id, "The candle flickers. Unfinished:\n" + "\n".join(left))
+		text = "\n".join([REMINDER_TITLE, *left])
+		# the same buttons as in Today, so a deed can be marked right here
+		await notify(bot, user_id, text, today_kb(habits, day))
+	return bool(left)
+
+
+def describe(habit):
+	"""The title, and the streak that is at stake if there is one."""
+	if habit["streak"]:
+		return f"{habit['title']} (streak {habit['streak']})"
+	return habit["title"]

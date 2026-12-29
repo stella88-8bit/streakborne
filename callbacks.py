@@ -33,7 +33,17 @@ class ChooseDifficulty(CallbackData, prefix="diff", sep="_"):
 	difficulty: Literal["easy", "medium", "hard"]
 
 
+# the two views of the habits screen
+class Habits(CallbackData, prefix="habits", sep="_"):
+	action: Literal["list", "archive"]
+
+
+# "Archive" only asks, "Drop" does it: a streak is not lost by one tap
 class Archive(CallbackData, prefix="arch", sep="_"):
+	habit_id: Id
+
+
+class Drop(CallbackData, prefix="drop", sep="_"):
 	habit_id: Id
 
 
@@ -54,3 +64,36 @@ class Buy(CallbackData, prefix="buy", sep="_"):
 
 class Use(CallbackData, prefix="use", sep="_"):
 	code: Literal["potion", "scroll"]
+
+
+# the screens behind the buttons under "Hero"
+class Open(CallbackData, prefix="open", sep="_"):
+	page: Literal["inventory", "stats", "top", "reminder"]
+
+
+class Remind(CallbackData, prefix="remind", sep="_"):
+	at: Literal["09:00", "18:00", "21:00", "off"]
+
+
+class About(CallbackData, prefix="about", sep="_"):
+	section: Literal[
+		"basics",
+		"buttons",
+		"habits",
+		"rewards",
+		"midnight",
+		"classes",
+		"shop",
+		"achievements",
+		"reminder",
+		"commands",
+	]
+
+
+class Admin(CallbackData, prefix="adm", sep="_"):
+	action: Literal["players", "help", "panel", "reset", "broadcast", "cancel"]
+
+
+# Telegram IDs do not fit into a "serial", they are "bigint"
+class Wipe(CallbackData, prefix="wipe", sep="_"):
+	player_id: Annotated[int, Field(ge=1, le=2**63 - 1)]

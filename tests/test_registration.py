@@ -1,7 +1,13 @@
+from datetime import datetime, time
+from unittest.mock import patch
+
 from aiogram.exceptions import TelegramBadRequest
 
+from clock import GAME_ZONE, today
 from main import publish_commands
+from services import reminders
 from tests.support import BotTestCase, days_ago
+from texts import CHOOSE_PATH
 
 
 class RegistrationTest(BotTestCase):
@@ -14,14 +20,33 @@ class RegistrationTest(BotTestCase):
 		self.assertEqual(
 			await self.say("/start"), ["The night is long, stranger. What is your name, hunter?"]
 		)
-		self.assertEqual(await self.say("Aziz"), ["Choose your path: Warrior, Mage or Rogue."])
+		self.assertEqual(await self.say("Aziz"), [CHOOSE_PATH])
 		self.assertEqual(
-			await self.tap("class_mage"), ["Hunter Aziz has awakened.", "Choose your first oath:"]
+			await self.tap("class_mage"),
+			[
+				"Hunter Aziz has awakened.",
+				"If oaths remain unkept, I will call you at 21:00. /remind off to silence me.",
+				"Choose your first oath:",
+			],
 		)
 		hero = await self.hero()
 		self.assertEqual((hero["name"], hero["hero_class"]), ("Aziz", "Mage"))
 		self.assertEqual(hero["checked_day"], days_ago(1))
 		self.assertEqual(await self.say("/start"), ["Welcome back, Aziz. The hunt continues."])
+
+	async def register_at(self, hour):
+		moment = datetime.combine(today(), time(hour), GAME_ZONE)
+		with patch.object(reminders, "now", lambda: moment):
+			await self.register()
+		return await self.hero()
+
+	async def test_new_hero_is_reminded_in_the_evening(self):
+		hero = await self.register_at(10)
+		self.assertEqual((hero["remind_at"], hero["reminded_day"]), (time(21), None))
+
+	async def test_late_newcomer_is_not_called_the_same_evening(self):
+		hero = await self.register_at(22)
+		self.assertEqual((hero["remind_at"], hero["reminded_day"]), (time(21), today()))
 
 	async def test_second_class_tap_changes_nothing(self):
 		await self.register()
@@ -47,9 +72,11 @@ class RegistrationTest(BotTestCase):
 		self.assertEqual(await self.say("Cancel"), ["The rite is abandoned."])
 
 	async def test_strangers_are_sent_to_start(self):
-		for text in ("Today", "My habits", "Hero", "Shop", "/inventory", "/stats", "/top"):
+		menu = ("✅ Today", "📋 Habits", "🧙 Hero", "🛒 Shop")
+		for text in (*menu, "/inventory", "/stats", "/top", "/remind"):
 			self.assertEqual(await self.say(text), ["You have not awakened. Send /start"], text)
-		for data in ("add_habit", "ready_read", "buy_1", "use_potion", "arch_1"):
+		buttons = ("add_habit", "ready_read", "buy_1", "use_potion", "arch_1", "drop_1")
+		for data in (*buttons, "habits_archive", "open_stats", "remind_off"):
 			self.assertEqual(await self.tap(data), ["You have not awakened. Send /start"], data)
 
 	async def test_groups_are_ignored(self):
@@ -71,7 +98,7 @@ class RegistrationTest(BotTestCase):
 		help_text = self.telegram.texts[0]
 		self.assertEqual(
 			[command.command for command in menu],
-			["start", "help", "inventory", "stats", "top", "remind"],
+			["start", "about", "help", "inventory", "stats", "top", "remind"],
 		)
 		for command in menu:
 			self.assertIn(f"/{command.command}", help_text)

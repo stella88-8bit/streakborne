@@ -141,12 +141,20 @@ class DeedsTest(BotTestCase):
 
 	async def test_today_list(self):
 		await self.add_hero()
-		self.assertEqual(
-			await self.say("Today"), ["You have sworn no oaths. Add one in My habits."]
-		)
+		self.assertEqual(await self.say("Today"), ["You have sworn no oaths."])
 		habit_id = await self.add_habit()
 		await self.add_habit(title="Run")
 		await self.mark(habit_id)
 		self.assertEqual(await self.say("Today"), [TODAY])
 		rows = self.telegram.calls[0].reply_markup.inline_keyboard
 		self.assertEqual([[b.text for b in row] for row in rows], [["✅ Read", "Undo"], ["Run"]])
+
+	async def test_third_level_announces_wider_limits(self):
+		await self.add_hero(level=2, xp=195)
+		habit_id = await self.add_habit(age=0)
+		self.assertIn("Your oaths grow: 31 at once, 10 new a day.", (await self.mark(habit_id))[0])
+
+	async def test_second_level_keeps_the_limits(self):
+		await self.add_hero(xp=95)
+		habit_id = await self.add_habit(age=0)
+		self.assertNotIn("Your oaths grow", (await self.mark(habit_id))[0])

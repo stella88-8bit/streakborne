@@ -11,8 +11,9 @@ from database.users_repo import add_user, get_user
 from handlers.helpers import clean_line
 from keyboards import cancel_kb, class_kb, main_kb, ready_kb
 from services.refusal import Refusal
+from services.reminders import DEFAULT_REMIND_AT, schedule_reminder
 from states import Register
-from texts import COLD_BUTTON
+from texts import CHOOSE_PATH, COLD_BUTTON
 
 router = Router()
 
@@ -21,11 +22,12 @@ MAX_NAME = 30
 # The one list of commands: both the "/" menu and /help are built from it.
 COMMANDS = {
 	"start": "Awaken your hunter",
-	"help": "How the hunt works",
+	"about": "All rules and buttons",
+	"help": "A short guide",
 	"inventory": "Your belongings",
 	"stats": "Your chronicle",
 	"top": "Mightiest hunters",
-	"remind": "A daily call: 09:00 or off",
+	"remind": "Set the daily reminder",
 }
 
 HELP = "\n".join(
@@ -39,14 +41,15 @@ HELP = "\n".join(
 
 # /start, /help and Cancel stay above the form steps, so they are never read as input.
 @router.message(CommandStart())
-async def start(message: Message, state: FSMContext, pool):
+async def start(message: Message, state: FSMContext, pool, admins):
 	await state.clear()
 	async with pool.acquire() as conn:
 		hero = await get_user(conn, message.from_user.id)
 
 	if hero:
 		await message.answer(
-			f"Welcome back, {hero['name']}. The hunt continues.", reply_markup=main_kb()
+			f"Welcome back, {hero['name']}. The hunt continues.",
+			reply_markup=main_kb(message.from_user.id in admins),
 		)
 		return
 
@@ -62,13 +65,14 @@ async def show_help(message: Message):
 
 
 @router.message(F.text == "Cancel")
-async def cancel(message: Message, state: FSMContext, pool):
+async def cancel(message: Message, state: FSMContext, pool, admins):
 	await state.clear()
 	async with pool.acquire() as conn:
 		hero = await get_user(conn, message.from_user.id)
 
 	if hero:
-		await message.answer("The rite is abandoned.", reply_markup=main_kb())
+		keyboard = main_kb(message.from_user.id in admins)
+		await message.answer("The rite is abandoned.", reply_markup=keyboard)
 	else:
 		await message.answer(
 			"The rite is abandoned. Send /start to awaken.", reply_markup=ReplyKeyboardRemove()
@@ -85,12 +89,12 @@ async def register_name(message: Message, state: FSMContext):
 
 	await state.update_data(name=name)
 	await state.set_state(Register.hero_class)
-	await message.answer("Choose your path: Warrior, Mage or Rogue.", reply_markup=class_kb())
+	await message.answer(CHOOSE_PATH, reply_markup=class_kb())
 
 
 @router.callback_query(Register.hero_class, ChooseClass.filter())
 async def register_class(
-	callback: CallbackQuery, callback_data: ChooseClass, state: FSMContext, pool
+	callback: CallbackQuery, callback_data: ChooseClass, state: FSMContext, pool, admins
 ):
 	name = await state.get_value("name")
 	# leave the form first, so a second tap changes nothing
@@ -105,7 +109,14 @@ async def register_class(
 		)
 	if not created:
 		raise Refusal(COLD_BUTTON, alert=False)
+	# a hero who joins after that hour is first called tomorrow
+	await schedule_reminder(pool, callback.from_user.id, DEFAULT_REMIND_AT)
 
-	await callback.message.answer(f"Hunter {name} has awakened.", reply_markup=main_kb())
+	keyboard = main_kb(callback.from_user.id in admins)
+	await callback.message.answer(f"Hunter {name} has awakened.", reply_markup=keyboard)
+	await callback.message.answer(
+		f"If oaths remain unkept, I will call you at {DEFAULT_REMIND_AT:%H:%M}. "
+		"/remind off to silence me."
+	)
 	await callback.message.answer("Choose your first oath:", reply_markup=ready_kb())
 	await callback.answer()

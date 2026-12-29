@@ -23,6 +23,8 @@ class Deed:
 	level_up: bool
 	return_hp: int
 	achievements: list = field(default_factory=list)
+	# set only when the new level widens the limits
+	new_limits: game.Limits | None = None
 
 
 @dataclass
@@ -89,7 +91,9 @@ async def mark(pool, user_id, habit_id, day):
 		)
 		achievements = await award(conn, user_id, streak, level)
 
-	return Deed(xp, coins, streak, level, level_up, return_hp, achievements)
+	limits = game.habit_limits(level)
+	widened = limits if limits != game.habit_limits(hero["level"]) else None
+	return Deed(xp, coins, streak, level, level_up, return_hp, achievements, widened)
 
 
 async def undo(pool, user_id, habit_id, day):

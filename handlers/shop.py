@@ -4,40 +4,58 @@ from aiogram import F, Router
 from aiogram.filters import Command, StateFilter
 from aiogram.types import CallbackQuery, Message
 
-from callbacks import Buy, Use
+from callbacks import Buy, Open, Use
 from database.shop_repo import get_inventory, get_items
 from database.users_repo import get_user
-from keyboards import inventory_kb, shop_kb
+from keyboards import SHOP, USABLE, bought_kb, inventory_kb, shop_kb
 from services import shop
+from texts import ITEM_EFFECTS
 
 router = Router()
 
 
-@router.message(StateFilter(None), F.text == "Shop")
+@router.message(StateFilter(None), F.text.in_(SHOP))
 async def show_shop(message: Message, pool):
 	async with pool.acquire() as conn:
 		hero = await get_user(conn, message.from_user.id)
 		items = await get_items(conn)
+	lines = [f"{item['title']}: {ITEM_EFFECTS.get(item['code'], '')}" for item in items]
 	await message.answer(
-		f"The merchant waits. Your coins: {hero['coins']}", reply_markup=shop_kb(items)
+		"\n".join([f"The merchant waits. Your coins: {hero['coins']}", "", *lines]),
+		reply_markup=shop_kb(items),
 	)
+
+
+async def inventory_screen(pool, user_id):
+	"""Return (text, keyboard)."""
+	async with pool.acquire() as conn:
+		items = await get_inventory(conn, user_id)
+	if not items:
+		return "Your satchel is empty.", None
+	lines = [f"{item['title']}: {item['quantity']}" for item in items]
+	return "Your belongings:\n" + "\n".join(lines), inventory_kb(items)
 
 
 @router.message(StateFilter(None), Command("inventory"))
 async def show_inventory(message: Message, pool):
-	async with pool.acquire() as conn:
-		items = await get_inventory(conn, message.from_user.id)
-	if not items:
-		await message.answer("Your satchel is empty.")
-		return
-	lines = [f"{item['title']}: {item['quantity']}" for item in items]
-	await message.answer("Your belongings:\n" + "\n".join(lines), reply_markup=inventory_kb(items))
+	text, keyboard = await inventory_screen(pool, message.from_user.id)
+	await message.answer(text, reply_markup=keyboard)
+
+
+@router.callback_query(Open.filter(F.page == "inventory"))
+async def open_inventory(callback: CallbackQuery, pool):
+	text, keyboard = await inventory_screen(pool, callback.from_user.id)
+	await callback.message.answer(text, reply_markup=keyboard)
+	await callback.answer()
 
 
 @router.callback_query(Buy.filter())
 async def buy(callback: CallbackQuery, callback_data: Buy, pool):
-	title = await shop.buy(pool, callback.from_user.id, callback_data.item_id)
-	await callback.message.answer(f"{title} is yours.")
+	item = await shop.buy(pool, callback.from_user.id, callback_data.item_id)
+	text = f"{item['title']} is yours."
+	if item["code"] not in USABLE:
+		text += " It works by itself."
+	await callback.message.answer(text, reply_markup=bought_kb(item["code"]))
 	await callback.answer()
 
 

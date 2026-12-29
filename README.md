@@ -5,7 +5,7 @@
 A Telegram bot that turns habits into an RPG. Mark your real deeds to earn XP and coins. Miss them and your hero loses health.
 
 ```
-You:  Today → Read 10 pages
+You:  ✅ Today → Read 10 pages
 Bot:  +20 XP, +10 coins, streak 1. Well hunted.
       Achievement earned: First deed
 
@@ -23,6 +23,18 @@ Bot:  Dawn. Yesterday: 1 of 2, -15 HP
 - **Shop** with potions, shields and scrolls.
 - **Achievements, statistics, a leaderboard and a daily reminder.**
 
+### Buttons
+
+Under the input field, always the same:
+
+```
+[          ✅ Today          ]
+[ 📋 Habits ]     [ 🧙 Hero  ]
+[ 🛒 Shop   ]     [ ❓ Guide ]
+```
+
+Buttons under a message act on what the message shows. Hero opens the inventory, statistics, the leaderboard and the reminder; a new purchase can be used at once; archiving a habit asks first. In the guide and the admin panel 📍 marks the open page, on the reminder screen it marks the chosen time.
+
 ### Rules
 
 | Difficulty | XP | Coins | HP lost for a miss |
@@ -34,7 +46,7 @@ Bot:  Dawn. Yesterday: 1 of 2, -15 HP
 - Every full 7 days of a streak add 10% XP, up to 50%.
 - The next level needs `100 × level` XP. A new level restores all HP.
 - At 0 HP the hero loses all XP and half the coins, but keeps the level.
-- You can have 10 active habits and add 3 new ones a day.
+- You can have 30 active habits and add 9 new ones a day. Both limits grow by one at levels 3, 6, 9 and so on.
 - A new day begins at midnight in Dushanbe (UTC+5), for every player.
 
 | Class   | Bonus           |
@@ -57,12 +69,32 @@ Bot:  Dawn. Yesterday: 1 of 2, -15 HP
 | `/inventory`                  | your items                             |
 | `/stats`                      | marks for the last 7 and 30 days       |
 | `/top`                        | the ten strongest heroes and your place |
-| `/remind 09:00`, `/remind off` | a daily reminder about unfinished habits |
+| `/remind`, `/remind 07:30`, `/remind off` | the daily reminder about unfinished habits |
+| `/about` (or the Guide button) | every rule and button, page by page    |
 | `/help`                       | a short guide                          |
+
+New heroes are reminded at 21:00 while something is left undone. The reminder has the same buttons as Today, so a habit can be marked right there.
 
 The bot fills Telegram's "/" command menu itself when it starts.
 
 The bot works in private chats only. Hero names are visible to other players in `/top`.
+
+### Admin panel
+
+Put your Telegram ID into `ADMIN_IDS` in `.env` (several IDs are separated by commas) and send `/start`. You get two extra buttons, **Admin** and **Reset me**, and a longer "/" menu. For everyone else these commands do not exist.
+
+| Command                             | What it does                                  |
+| ----------------------------------- | --------------------------------------------- |
+| `/admin` (or the Admin button)      | counters and buttons                          |
+| `/players`, `/player ID`            | all players, or one hero with habits and items |
+| `/set level\|xp\|hp\|coins N [ID]`  | change a number of a hero                     |
+| `/give potion\|shield\|scroll N [ID]` | give items                                    |
+| `/wipe ID`                          | erase a player                                |
+| `/broadcast TEXT`                   | a message to every player                     |
+| `/remindnow`                        | send yourself the reminder now                |
+| Reset me button                     | erase your own hero and register again        |
+
+Without `[ID]` a command changes your own hero. Erasing and broadcasting ask for a confirmation first. Changes are written to the log.
 
 ## Getting started
 

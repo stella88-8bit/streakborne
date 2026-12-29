@@ -2,7 +2,7 @@
 
 from aiogram import Router
 
-from handlers import common, errors, habits, hero, other, remind, shop, stats, today
+from handlers import about, admin, common, errors, habits, hero, other, remind, shop, stats, today
 from middlewares import HeroMiddleware
 
 
@@ -22,5 +22,13 @@ def build_router():
 
 	root = Router(name="root")
 	# "other" catches everything left over, so it has to be last
-	root.include_routers(errors.router, common.router, players, other.router)
+	root.include_routers(
+		errors.router,
+		# before the forms, so its buttons are never read as a name or a title
+		admin.router,
+		about.router,
+		common.router,
+		players,
+		other.router,
+	)
 	return root

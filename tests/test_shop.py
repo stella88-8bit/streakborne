@@ -7,7 +7,9 @@ from tests.support import BotTestCase, days_ago
 class ShopTest(BotTestCase):
 	async def test_shop_is_filled_at_the_start(self):
 		await self.add_hero(coins=5)
-		self.assertEqual(await self.say("Shop"), ["The merchant waits. Your coins: 5"])
+		self.assertTrue(
+			(await self.say("Shop"))[0].startswith("The merchant waits. Your coins: 5\n")
+		)
 		rows = self.telegram.calls[0].reply_markup.inline_keyboard
 		self.assertEqual(
 			[row[0].text for row in rows],
@@ -85,7 +87,7 @@ class StatsTest(BotTestCase):
 			await self.say("Hero"),
 			[
 				"Hero1, level 2\nClass: Rogue\nXP: 30/200\nHP: 100/100\nCoins: 4\n"
-				"Best streak: 6\nAchievements: none yet"
+				"Best streak: 6\nOaths: 1/30, new a day: 9\nAchievements: none yet"
 			],
 		)
 
