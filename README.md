@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/banner.gif" alt="Streakborne: a burning sword and a bridge under a crescent moon" width="640">
+</p>
+
 # Streakborne
 
 **Keep the streak. Stay alive.**
@@ -163,4 +167,10 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-[MIT](LICENSE)
+The code and the documentation are released under the [MIT License](LICENSE).
+
+### Artwork and visual style
+
+The artwork is **not** covered by the MIT License. The GIFs and other images of Streakborne, including everything in `assets/`, and the Streakborne visual style are the original work of `stella88-8bit`. All rights reserved.
+
+Please do not copy, edit, redistribute or reuse the artwork, and do not use it or its style for your own project, product or brand, without the author's written permission. If you fork the bot, replace the artwork with your own.

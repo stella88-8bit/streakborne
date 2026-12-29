@@ -1,0 +1,28 @@
+STREAKBORNE
+
+Logos
+The square is 256 by 256 pixels. The banner is 768 by 256 pixels.
+Each SVG contains six editable groups and uses integer paths. The lettering is outlined.
+Choose the @2x PNG files for 512-pixel-tall graphics.
+
+Classic-64
+Use the 64-pixel-tall files for small UI elements. The @8x files have the same coarse grid.
+
+Motion
+Both GIFs loop continuously. The full sword turn takes five seconds.
+The average frame rate is 24 fps. GIF uses 40 and 50 ms frame holds.
+
+Parallax
+Stack the six files of either set in numerical order, with 01 at the back.
+Use a 256 by 256 viewport for the icon or 768 by 256 for the banner.
+Place all layers at the same origin. Crop to the original stepped outline.
+The sky and logo stay fixed. Move clouds, mountains, cathedrals and bridge
+by up to 2, 4, 6 and 10 pixels horizontally. Keep vertical drift within one pixel.
+Round offsets to whole pixels. Use nearest-neighbor scaling and clamp the outer edges.
+The Backgrounds folder contains the same scenes without the sword or lettering.
+
+Palette
+#0d0a0c  Near black
+#6e1423  Burgundy
+#c9a227  Muted gold
+#f2d67c  Pale gold
