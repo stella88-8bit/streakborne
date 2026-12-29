@@ -7,12 +7,11 @@ from aiogram.types import CallbackQuery, Message
 from callbacks import Open, Remind
 from database.users_repo import get_user
 from handlers.helpers import parse_time, redraw
+from i18n import tr
 from keyboards import reminder_kb
 from services.reminders import schedule_reminder
 
 router = Router()
-
-SILENT = "I will stay silent."
 
 
 async def reminder_screen(pool, user_id):
@@ -20,19 +19,21 @@ async def reminder_screen(pool, user_id):
 	async with pool.acquire() as conn:
 		hero = await get_user(conn, user_id)
 	current = f"{hero['remind_at']:%H:%M}" if hero["remind_at"] else "off"
-	return f"Daily call: {current}.\nAnother time: /remind 07:30", reminder_kb(current)
+	shown = current if hero["remind_at"] else tr("off")
+	text = tr("Daily call: {time}.\nAnother time: /remind 07:30", time=shown)
+	return text, reminder_kb(current)
 
 
 async def change_reminder(pool, user_id, argument):
 	"""Apply "09:00" or "off". Return the reply, or None if it is neither."""
 	if argument == "off":
 		await schedule_reminder(pool, user_id, None)
-		return SILENT
+		return tr("I will stay silent.")
 	remind_at = parse_time(argument)
 	if remind_at is None:
 		return None
 	await schedule_reminder(pool, user_id, remind_at)
-	return f"I will call you at {remind_at:%H:%M}."
+	return tr("I will call you at {time}.", time=f"{remind_at:%H:%M}")
 
 
 @router.message(StateFilter(None), Command("remind"))
@@ -44,7 +45,7 @@ async def set_reminder(message: Message, command: CommandObject, pool):
 		return
 
 	reply = await change_reminder(pool, message.from_user.id, argument)
-	await message.answer(reply or "Use /remind 09:00 or /remind off.")
+	await message.answer(reply or tr("Use /remind 09:00 or /remind off."))
 
 
 @router.callback_query(Open.filter(F.page == "reminder"))

@@ -114,7 +114,16 @@ class HeroButtonsTest(MenuCase):
 	async def test_hero_opens_the_four_screens(self):
 		await self.add_hero()
 		await self.say("🧙 Hero")
-		self.assertEqual(self.data(), ["open_inventory", "open_stats", "open_top", "open_reminder"])
+		self.assertEqual(
+			self.data(),
+			[
+				"open_inventory",
+				"open_stats",
+				"open_top",
+				"open_reminder",
+				"open_language",
+			],
+		)
 		for data, start in (
 			("open_inventory", "Your satchel is empty."),
 			("open_stats", "Your chronicle is empty."),
@@ -183,6 +192,7 @@ class CurrentPageTest(MenuCase):
 
 	async def test_classes_are_explained_before_the_choice(self):
 		await self.say("/start")
+		await self.tap("lang_en")
 		self.assertEqual(
 			await self.say("Aziz"),
 			[

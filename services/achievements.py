@@ -4,6 +4,7 @@ from typing import NamedTuple
 
 from database.achievements_repo import add_achievement, get_codes
 from database.logs_repo import count_all_logs
+from i18n import N_
 
 
 class Achievement(NamedTuple):
@@ -14,11 +15,11 @@ class Achievement(NamedTuple):
 
 
 ACHIEVEMENTS = (
-	Achievement("first_deed", "First deed", "deeds", 1),
-	Achievement("streak_7", "Streak of 7", "streak", 7),
-	Achievement("streak_30", "Streak of 30", "streak", 30),
-	Achievement("level_5", "Level 5", "level", 5),
-	Achievement("deeds_100", "100 deeds", "deeds", 100),
+	Achievement("first_deed", N_("First deed"), "deeds", 1),
+	Achievement("streak_7", N_("Streak of 7"), "streak", 7),
+	Achievement("streak_30", N_("Streak of 30"), "streak", 30),
+	Achievement("level_5", N_("Level 5"), "level", 5),
+	Achievement("deeds_100", N_("100 deeds"), "deeds", 100),
 )
 
 

@@ -13,12 +13,14 @@ from texts import CHOOSE_PATH
 class RegistrationTest(BotTestCase):
 	async def register(self, name="Aziz", hero_class="mage", user_id=1):
 		await self.say("/start", user_id)
+		await self.tap("lang_en", user_id)
 		await self.say(name, user_id)
 		return await self.tap(f"class_{hero_class}", user_id)
 
 	async def test_full_path(self):
+		self.assertEqual(await self.say("/start"), ["Choose your language / Выбери язык"])
 		self.assertEqual(
-			await self.say("/start"), ["The night is long, stranger. What is your name, hunter?"]
+			await self.tap("lang_en"), ["The night is long, stranger. What is your name, hunter?"]
 		)
 		self.assertEqual(await self.say("Aziz"), [CHOOSE_PATH])
 		self.assertEqual(
@@ -55,6 +57,7 @@ class RegistrationTest(BotTestCase):
 
 	async def test_bad_names(self):
 		await self.say("/start")
+		await self.tap("lang_en")
 		for name in ("x" * 31, "   ", "\u200b"):
 			self.assertEqual(await self.say(name), ["A name must be 1-30 characters. Speak again."])
 		self.assertEqual(await self.say("/stats"), ["Answer the question above or press Cancel."])
@@ -65,6 +68,7 @@ class RegistrationTest(BotTestCase):
 
 	async def test_cancel(self):
 		await self.say("/start")
+		await self.tap("lang_en")
 		self.assertEqual(
 			await self.say("Cancel"), ["The rite is abandoned. Send /start to awaken."]
 		)
@@ -98,7 +102,7 @@ class RegistrationTest(BotTestCase):
 		help_text = self.telegram.texts[0]
 		self.assertEqual(
 			[command.command for command in menu],
-			["start", "about", "help", "inventory", "stats", "top", "remind"],
+			["start", "about", "help", "inventory", "stats", "top", "remind", "language"],
 		)
 		for command in menu:
 			self.assertIn(f"/{command.command}", help_text)

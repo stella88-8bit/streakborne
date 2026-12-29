@@ -68,7 +68,11 @@ class Use(CallbackData, prefix="use", sep="_"):
 
 # the screens behind the buttons under "Hero"
 class Open(CallbackData, prefix="open", sep="_"):
-	page: Literal["inventory", "stats", "top", "reminder"]
+	page: Literal["inventory", "stats", "top", "reminder", "language"]
+
+
+class Language(CallbackData, prefix="lang", sep="_"):
+	code: Literal["en", "ru"]
 
 
 class Remind(CallbackData, prefix="remind", sep="_"):

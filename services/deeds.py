@@ -7,6 +7,7 @@ import game
 from database.habits_repo import get_habit, has_habit_before, set_streak
 from database.logs_repo import add_log, count_logs, delete_log, get_log
 from database.users_repo import lock_user, save_progress
+from i18n import tr
 from services.achievements import award
 from services.refusal import Refusal
 from texts import COLD_BUTTON, NOT_AWAKENED, NOT_YOURS
@@ -40,13 +41,13 @@ async def lock_open_day(conn, user_id, habit_id, day):
 	"""Lock the hero and return (hero, habit), if this day can still be changed."""
 	hero = await lock_user(conn, user_id)
 	if not hero:
-		raise Refusal(NOT_AWAKENED)
+		raise Refusal(tr(NOT_AWAKENED))
 	# midnight may have passed while we waited for the lock: that day is already judged
 	if hero["checked_day"] >= day:
-		raise Refusal(COLD_BUTTON, alert=False)
+		raise Refusal(tr(COLD_BUTTON), alert=False)
 	habit = await get_habit(conn, user_id, habit_id)
 	if not habit:
-		raise Refusal(NOT_YOURS)
+		raise Refusal(tr(NOT_YOURS))
 	return hero, habit
 
 
@@ -79,7 +80,7 @@ async def mark(pool, user_id, habit_id, day):
 		return_hp = hp - hero["hp"]
 
 		if not await add_log(conn, habit_id, day, xp, coins, level_up, return_hp):
-			raise Refusal("This deed is already done.", alert=False)
+			raise Refusal(tr("This deed is already done."), alert=False)
 		await set_streak(conn, user_id, habit_id, streak)
 		await save_progress(
 			conn,
@@ -102,9 +103,9 @@ async def undo(pool, user_id, habit_id, day):
 		hero, habit = await lock_open_day(conn, user_id, habit_id, day)
 		log = await get_log(conn, habit_id, day)
 		if not log:
-			raise Refusal(COLD_BUTTON, alert=False)
+			raise Refusal(tr(COLD_BUTTON), alert=False)
 		if not game.can_undo(hero, log):
-			raise Refusal("What is done cannot be undone.")
+			raise Refusal(tr("What is done cannot be undone."))
 
 		# a hero is never left dead, so less HP may be taken than the mark gave
 		hp = max(hero["hp"] - log["hp"], 1)

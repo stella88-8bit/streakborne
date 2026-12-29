@@ -5,7 +5,8 @@ from datetime import time
 
 from clock import now
 from database.logs_repo import get_today
-from database.users_repo import claim_reminders, set_reminder
+from database.users_repo import claim_reminders, get_language, set_reminder
+from i18n import N_, speak, tr
 from keyboards import today_kb
 from services.notify import notify
 from texts import REMINDER_TITLE
@@ -40,16 +41,19 @@ async def remind(bot, pool, user_id, day):
 	"""Call a player if something is unfinished. Return True if there was something."""
 	async with pool.acquire() as conn:
 		habits = await get_today(conn, user_id, day)
-	left = [describe(habit) for habit in habits if not habit["done"]]
-	if left:
-		text = "\n".join([REMINDER_TITLE, *left])
-		# the same buttons as in Today, so a deed can be marked right here
-		await notify(bot, user_id, text, today_kb(habits, day))
+		code = await get_language(conn, user_id)
+	with speak(code or "en"):
+		left = [describe(habit) for habit in habits if not habit["done"]]
+		if left:
+			text = "\n".join([tr(REMINDER_TITLE), *left])
+			# the same buttons as in Today, so a deed can be marked right here
+			await notify(bot, user_id, text, today_kb(habits, day))
 	return bool(left)
 
 
 def describe(habit):
 	"""The title, and the streak that is at stake if there is one."""
 	if habit["streak"]:
-		return f"{habit['title']} (streak {habit['streak']})"
+		line = N_("{title} (streak {streak})")
+		return tr(line, title=habit["title"], streak=habit["streak"])
 	return habit["title"]

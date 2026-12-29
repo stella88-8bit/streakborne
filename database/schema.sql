@@ -19,6 +19,10 @@ create table if not exists users(
 	reminded_day date
 );
 
+-- added later, so it needs its own "alter table" for databases that already exist
+alter table users add column if not exists
+	language varchar(2) not null default 'en' check (language in ('en', 'ru'));
+
 create table if not exists habits(
 	id serial primary key,
 	user_id bigint not null references users(telegram_id),

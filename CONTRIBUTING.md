@@ -1,5 +1,7 @@
 # Contributing
 
+**English** · [Русский](CONTRIBUTING.ru.md)
+
 Thanks for your interest in Streakborne. For anything bigger than a small fix, please open an issue first so we can agree on the idea.
 
 ## Setup
@@ -13,6 +15,7 @@ Follow [Getting started](README.md#getting-started) in the README, then read [AR
 - Code that reads a hero and then changes it belongs in `services/`, in a transaction that starts with `lock_user`.
 - Indent with tabs and write SQL keywords in lowercase.
 - Comments explain why, not what.
+- A phrase for a player goes through `tr()` or `N_()` and gets its Russian version in `ru.py`. A test fails if one is missing.
 - Never commit `.env`, tokens or passwords.
 
 ## Before a pull request

@@ -10,6 +10,7 @@ from callbacks import Open
 from clock import today
 from database.logs_repo import get_stats
 from database.users_repo import get_place, get_top
+from i18n import N_, tr
 
 router = Router()
 
@@ -22,9 +23,10 @@ async def stats_text(pool, user_id):
 		rows = await get_stats(conn, user_id, week_start, month_start)
 
 	if not rows:
-		return "Your chronicle is empty."
-	lines = [f"{r['title']}: {r['week']} in 7 days, {r['month']} in 30 days" for r in rows]
-	return "Your chronicle:\n" + "\n".join(lines)
+		return tr("Your chronicle is empty.")
+	line = N_("{title}: {week} in 7 days, {month} in 30 days")
+	lines = [tr(line, title=r["title"], week=r["week"], month=r["month"]) for r in rows]
+	return "\n".join([tr("Your chronicle:"), *lines])
 
 
 async def top_text(pool, user_id):
@@ -32,8 +34,12 @@ async def top_text(pool, user_id):
 		heroes = await get_top(conn)
 		place = await get_place(conn, user_id)
 
-	lines = [f"{h['place']}. {h['name']}, level {h['level']}, {h['xp']} XP" for h in heroes]
-	return "\n".join(["Mightiest hunters:", *lines, f"Your place: {place}"])
+	line = N_("{place}. {name}, level {level}, {xp} XP")
+	lines = [
+		tr(line, place=h["place"], name=h["name"], level=h["level"], xp=h["xp"]) for h in heroes
+	]
+	yours = tr("Your place: {place}", place=place)
+	return "\n".join([tr("Mightiest hunters:"), *lines, yours])
 
 
 @router.message(StateFilter(None), Command("stats"))

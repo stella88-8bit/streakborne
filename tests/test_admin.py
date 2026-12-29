@@ -75,6 +75,7 @@ class AccessTest(AdminCase):
 
 	async def test_admin_button_is_not_taken_as_a_name(self):
 		await self.say("/start")
+		await self.tap("lang_en")
 		self.assertIn("Admin panel", (await self.say("Admin"))[0])
 		self.assertEqual(await self.say("Aziz"), [CHOOSE_PATH])
 
@@ -169,7 +170,7 @@ class EraseTest(AdminCase):
 		self.assertEqual(await self.rows_of(ADMIN), [0, 0, 0, 0])
 		self.assertEqual(await self.rows_of(PLAYER), [1, 1, 1, 1])
 		self.assertEqual(await self.value("select count(*) from habit_logs"), 1)
-		self.assertIn("What is your name", (await self.say("/start"))[0])
+		self.assertIn("Choose your language", (await self.say("/start"))[0])
 
 	async def test_cancel_keeps_everything(self):
 		await self.add_everything(ADMIN)

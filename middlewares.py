@@ -3,10 +3,27 @@
 from aiogram import BaseMiddleware
 
 from clock import yesterday
-from database.users_repo import get_user
+from database.users_repo import get_language, get_user
+from i18n import DEFAULT, language, tr
 from services.days import close_user
 from services.refusal import Refusal
 from texts import NOT_AWAKENED
+
+
+class LanguageMiddleware(BaseMiddleware):
+	"""Speak the language of whoever sent the update."""
+
+	async def __call__(self, handler, event, data):
+		code = None
+		user = data.get("event_from_user")
+		if user:
+			async with data["pool"].acquire() as conn:
+				code = await get_language(conn, user.id)
+		if not code:
+			# not registered yet: the choice waits in the form
+			code = (await data["state"].get_data()).get("language") if "state" in data else None
+		language.set(code or DEFAULT)
+		return await handler(event, data)
 
 
 class HeroMiddleware(BaseMiddleware):
@@ -22,7 +39,7 @@ class HeroMiddleware(BaseMiddleware):
 		async with pool.acquire() as conn:
 			hero = await get_user(conn, user_id)
 		if not hero:
-			raise Refusal(NOT_AWAKENED, alert=False)
+			raise Refusal(tr(NOT_AWAKENED), alert=False)
 		if hero["checked_day"] < yesterday():
 			await close_user(data["bot"], pool, user_id)
 		return await handler(event, data)

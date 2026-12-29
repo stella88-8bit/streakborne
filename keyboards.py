@@ -23,6 +23,7 @@ from callbacks import (
 	Done,
 	Drop,
 	Habits,
+	Language,
 	Open,
 	ReadyHabit,
 	Remind,
@@ -30,13 +31,15 @@ from callbacks import (
 	Use,
 )
 from game import HERO_CLASSES, RULES
+from i18n import LANGUAGES, N_, tr, variants
 
-# (the name on the button, the name it had before)
-TODAY = ("✅ Today", "Today")
-HABITS = ("📋 Habits", "My habits")
-HERO = ("🧙 Hero", "Hero")
-SHOP = ("🛒 Shop", "Shop")
-GUIDE = ("❓ Guide", "About")
+# every name a button may come back with; the first one is the English name shown today
+TODAY = (*variants(N_("✅ Today")), "Today")
+HABITS = (*variants(N_("📋 Habits")), "My habits")
+HERO = (*variants(N_("🧙 Hero")), "Hero")
+SHOP = (*variants(N_("🛒 Shop")), "Shop")
+GUIDE = (*variants(N_("❓ Guide")), "About")
+CANCEL = variants(N_("Cancel"))
 
 # marks the button of what is on screen now
 HERE = "📍 "
@@ -68,38 +71,52 @@ def inline_kb(rows):
 
 
 def cancel_kb():
-	return reply_kb(["Cancel"])
+	return reply_kb([tr(CANCEL[0])])
 
 
 def main_kb(admin=False):
 	# the everyday action gets a whole row, the places to visit come in pairs
-	rows = [[TODAY[0]], [HABITS[0], HERO[0]], [SHOP[0], GUIDE[0]]]
+	today, habits, hero, shop, guide = (
+		tr(names[0]) for names in (TODAY, HABITS, HERO, SHOP, GUIDE)
+	)
+	rows = [[today], [habits, hero], [shop, guide]]
 	if admin:
 		rows.append(["Admin", "Reset me"])
 	return reply_kb(*rows)
 
 
 def class_kb():
-	return inline_kb([[(name, ChooseClass(hero_class=name.lower())) for name in HERO_CLASSES]])
+	return inline_kb([[(tr(name), ChooseClass(hero_class=name.lower())) for name in HERO_CLASSES]])
+
+
+def language_kb(current=None):
+	return inline_kb(
+		[[(marked(name, code == current), Language(code=code)) for code, name in LANGUAGES.items()]]
+	)
 
 
 def ready_kb():
 	return inline_kb(
 		[
-			[("Read 10 pages", ReadyHabit(code="read"))],
-			[("Walk 20 minutes", ReadyHabit(code="walk"))],
-			[("Drink water", ReadyHabit(code="water"))],
-			[("Write my own", WRITE_OWN)],
+			[(tr("Read 10 pages"), ReadyHabit(code="read"))],
+			[(tr("Walk 20 minutes"), ReadyHabit(code="walk"))],
+			[(tr("Drink water"), ReadyHabit(code="water"))],
+			[(tr("Write my own"), WRITE_OWN)],
 		]
 	)
 
 
+# the names come from game.RULES, this list makes them translatable
+DIFFICULTIES = {"easy": N_("Easy"), "medium": N_("Medium"), "hard": N_("Hard")}
+
+
 def difficulty_kb():
+	label = N_("{difficulty}: +{xp} XP, -{damage} HP if missed")
 	return inline_kb(
 		[
 			[
 				(
-					f"{name.title()}: +{rule.xp} XP, -{rule.damage} HP if missed",
+					tr(label, difficulty=tr(DIFFICULTIES[name]), xp=rule.xp, damage=rule.damage),
 					ChooseDifficulty(difficulty=name),
 				)
 			]
@@ -108,33 +125,34 @@ def difficulty_kb():
 	)
 
 
-ADD_ROW = [("➕ Add habit", ADD_HABIT)]
+def add_row():
+	return [(tr("➕ Add habit"), ADD_HABIT)]
 
 
 def add_habit_kb():
-	return inline_kb([ADD_ROW])
+	return inline_kb([add_row()])
 
 
 def habits_kb(habits):
-	rows = [ADD_ROW]
+	rows = [add_row()]
 	if habits:
-		rows.append([("🗄 Archive…", Habits(action="archive"))])
+		rows.append([(tr("🗄 Archive…"), Habits(action="archive"))])
 	return inline_kb(rows)
 
 
 def release_kb(habits):
 	"""Pick the habit to archive."""
 	rows = [[(habit["title"], Archive(habit_id=habit["id"]))] for habit in habits]
-	return inline_kb([*rows, [("⬅️ Back", Habits(action="list"))]])
+	return inline_kb([*rows, [(tr("⬅️ Back"), Habits(action="list"))]])
 
 
 def drop_kb(habit_id):
-	back = ("⬅️ Back", Habits(action="archive"))
-	return inline_kb([[("Yes, archive", Drop(habit_id=habit_id)), back]])
+	back = (tr("⬅️ Back"), Habits(action="archive"))
+	return inline_kb([[(tr("Yes, archive"), Drop(habit_id=habit_id)), back]])
 
 
 def done_kb(habit_id, day):
-	return inline_kb([[("Mark it", Done(habit_id=habit_id, day=day))]])
+	return inline_kb([[(tr("Mark it"), Done(habit_id=habit_id, day=day))]])
 
 
 def today_kb(habits, day):
@@ -143,22 +161,26 @@ def today_kb(habits, day):
 		done = Done(habit_id=habit["id"], day=day)
 		if habit["done"]:
 			undo = Undo(habit_id=habit["id"], day=day)
-			rows.append([(f"✅ {habit['title']}", done), ("Undo", undo)])
+			rows.append([(f"✅ {habit['title']}", done), (tr("Undo"), undo)])
 		else:
 			rows.append([(habit["title"], done)])
 	return inline_kb(rows)
 
 
 def shop_kb(items):
+	label = N_("{item} - {price} coins")
 	return inline_kb(
-		[[(f"{item['title']} - {item['price']} coins", Buy(item_id=item["id"]))] for item in items]
+		[
+			[(tr(label, item=tr(item["title"]), price=item["price"]), Buy(item_id=item["id"]))]
+			for item in items
+		]
 	)
 
 
 def inventory_kb(items):
 	return inline_kb(
 		[
-			[(f"Use {item['title']}", Use(code=item["code"]))]
+			[(tr("Use {item}", item=tr(item["title"])), Use(code=item["code"]))]
 			for item in items
 			if item["code"] in USABLE
 		]
@@ -166,15 +188,19 @@ def inventory_kb(items):
 
 
 def bought_kb(code):
-	rows = [[("Use now", Use(code=code))]] if code in USABLE else []
-	return inline_kb([*rows, [("🎒 Inventory", Open(page="inventory"))]])
+	rows = [[(tr("Use now"), Use(code=code))]] if code in USABLE else []
+	return inline_kb([*rows, [(tr("🎒 Inventory"), Open(page="inventory"))]])
 
 
 def hero_kb():
 	return inline_kb(
 		[
-			[("🎒 Inventory", Open(page="inventory")), ("📊 Stats", Open(page="stats"))],
-			[("🏆 Top", Open(page="top")), ("⏰ Reminder", Open(page="reminder"))],
+			[
+				(tr("🎒 Inventory"), Open(page="inventory")),
+				(tr("📊 Stats"), Open(page="stats")),
+			],
+			[(tr("🏆 Top"), Open(page="top")), (tr("⏰ Reminder"), Open(page="reminder"))],
+			[(tr("🌐 Language"), Open(page="language"))],
 		]
 	)
 
@@ -186,14 +212,14 @@ def marked(label, is_current):
 def reminder_kb(current):
 	"""current is "HH:MM" or "off"."""
 	times = [(marked(at, at == current), Remind(at=at)) for at in ("09:00", "18:00", "21:00")]
-	off = (marked("🔕 Off", current == "off"), Remind(at="off"))
+	off = (marked(tr("🔕 Off"), current == "off"), Remind(at="off"))
 	return inline_kb([times, [off]])
 
 
 def about_kb(labels, current):
 	"""Two page buttons in a row. "labels" maps a section to the text on its button."""
 	buttons = [
-		(marked(label, section == current), About(section=section))
+		(marked(tr(label), section == current), About(section=section))
 		for section, label in labels.items()
 	]
 	return inline_kb([buttons[i : i + 2] for i in range(0, len(buttons), 2)])

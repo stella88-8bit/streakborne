@@ -4,6 +4,7 @@ import game
 from clock import today
 from database.shop_repo import buy_item, get_item, use_item
 from database.users_repo import lock_user, set_double_day, set_hp
+from i18n import tr
 from services.refusal import Refusal
 from texts import COLD_BUTTON, NOT_AWAKENED
 
@@ -13,26 +14,26 @@ async def buy(pool, user_id, item_id):
 	async with pool.acquire() as conn, conn.transaction():
 		item = await get_item(conn, item_id)
 		if not item:
-			raise Refusal(COLD_BUTTON, alert=False)
+			raise Refusal(tr(COLD_BUTTON), alert=False)
 		if not await buy_item(conn, user_id, item_id):
-			raise Refusal("Not enough coins, hunter.")
+			raise Refusal(tr("Not enough coins, hunter."))
 	return item
 
 
 async def drink_potion(conn, hero):
 	if hero["hp"] >= game.MAX_HP:
-		raise Refusal("You have no wounds to close.")
+		raise Refusal(tr("You have no wounds to close."))
 	hp = game.heal(hero["hp"], game.POTION_HP)
 	await set_hp(conn, hero["telegram_id"], hp)
-	return f"Warmth returns. HP: {hp}/{game.MAX_HP}"
+	return tr("Warmth returns. HP: {hp}/{max}", hp=hp, max=game.MAX_HP)
 
 
 async def read_scroll(conn, hero):
 	day = today()
 	if hero["double_day"] == day:
-		raise Refusal("XP is already doubled tonight.")
+		raise Refusal(tr("XP is already doubled tonight."))
 	await set_double_day(conn, hero["telegram_id"], day)
-	return "Tonight, XP is doubled."
+	return tr("Tonight, XP is doubled.")
 
 
 # Item code -> what it does. A shield is not here: it is spent by itself when a day is closed.
@@ -44,8 +45,8 @@ async def use(pool, user_id, code):
 	async with pool.acquire() as conn, conn.transaction():
 		hero = await lock_user(conn, user_id)
 		if not hero:
-			raise Refusal(NOT_AWAKENED)
+			raise Refusal(tr(NOT_AWAKENED))
 		if not await use_item(conn, user_id, code):
-			raise Refusal("You do not have that.")
+			raise Refusal(tr("You do not have that."))
 		# a refusal here cancels the transaction, so a useless item is not spent
 		return await EFFECTS[code](conn, hero)

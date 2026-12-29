@@ -4,6 +4,8 @@
 
 # Streakborne
 
+**English** · [Русский](README.ru.md)
+
 **Keep the streak. Stay alive.**
 
 A Telegram bot that turns habits into an RPG. Mark your real deeds to earn XP and coins. Miss them and your hero loses health.
@@ -26,6 +28,7 @@ Bot:  Dawn. Yesterday: 1 of 2, -15 HP
 - **Undo** for a mark made by mistake.
 - **Shop** with potions, shields and scrolls.
 - **Achievements, statistics, a leaderboard and a daily reminder.**
+- **English and Russian.** A new player picks a language first and can change it at any time.
 
 ### Buttons
 
@@ -37,7 +40,7 @@ Under the input field, always the same:
 [ 🛒 Shop   ]     [ ❓ Guide ]
 ```
 
-Buttons under a message act on what the message shows. Hero opens the inventory, statistics, the leaderboard and the reminder; a new purchase can be used at once; archiving a habit asks first. In the guide and the admin panel 📍 marks the open page, on the reminder screen it marks the chosen time.
+Buttons under a message act on what the message shows. Hero opens the inventory, statistics, the leaderboard, the reminder and the language; a new purchase can be used at once; archiving a habit asks first. In the guide and the admin panel 📍 marks the open page, on the reminder screen it marks the chosen time.
 
 ### Rules
 
@@ -76,6 +79,11 @@ Buttons under a message act on what the message shows. Hero opens the inventory,
 | `/remind`, `/remind 07:30`, `/remind off` | the daily reminder about unfinished habits |
 | `/about` (or the Guide button) | every rule and button, page by page    |
 | `/help`                       | a short guide                          |
+| `/language` (or Hero, then Language) | switch between English and Russian |
+
+Command names stay in Latin letters in both languages, because Telegram allows no others. Their descriptions in the "/" menu are translated. The admin panel is in English.
+
+After a restart the bot tells every player that it is back.
 
 New heroes are reminded at 21:00 while something is left undone. The reminder has the same buttons as Today, so a habit can be marked right there.
 
@@ -153,6 +161,7 @@ Without `TEST_DATABASE_URL` the database tests are skipped.
 | `database/`                   | all SQL: `schema.sql`, `seed.sql` and the queries by topic  |
 | `keyboards.py`, `callbacks.py` | buttons and the data inside them                            |
 | `states.py`, `texts.py`       | form steps and shared replies                               |
+| `i18n.py`, `ru.py`            | the two languages and the Russian phrases                   |
 | `tests/`                      | automated tests                                             |
 
 New to the code? [ARCHITECTURE.md](ARCHITECTURE.md) follows one tap through the whole project and explains why it is built this way.

@@ -14,12 +14,12 @@ async def lock_user(conn, user_id):
 	return await conn.fetchrow("select * from users where telegram_id = $1 for update", user_id)
 
 
-async def add_user(conn, user_id, name, checked_day, hero_class="Warrior"):
+async def add_user(conn, user_id, name, checked_day, hero_class="Warrior", language="en"):
 	"""Return False if this player already has a hero."""
 	added = await conn.fetchval(
 		"""
-		insert into users (telegram_id, name, checked_day, hero_class)
-		values ($1, $2, $3, $4)
+		insert into users (telegram_id, name, checked_day, hero_class, language)
+		values ($1, $2, $3, $4, $5)
 		on conflict (telegram_id) do nothing
 		returning telegram_id
 		""",
@@ -27,6 +27,7 @@ async def add_user(conn, user_id, name, checked_day, hero_class="Warrior"):
 		name,
 		checked_day,
 		hero_class,
+		language,
 	)
 	return added is not None
 
@@ -108,3 +109,16 @@ async def claim_reminders(conn, day, time):
 		day,
 		time,
 	)
+
+
+async def get_language(conn, user_id):
+	"""None for someone without a hero."""
+	return await conn.fetchval("select language from users where telegram_id = $1", user_id)
+
+
+async def set_language(conn, user_id, language):
+	await conn.execute("update users set language = $2 where telegram_id = $1", user_id, language)
+
+
+async def get_languages(conn):
+	return await conn.fetch("select telegram_id, language from users order by telegram_id")

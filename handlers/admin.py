@@ -19,11 +19,12 @@ from database.habits_repo import get_habits
 from database.shop_repo import get_inventory
 from database.users_repo import get_user
 from handlers.helpers import redraw
+from i18n import tr
 from keyboards import admin_kb, confirm_kb
 from services import admin
 from services.refusal import Refusal
 from services.reminders import remind
-from texts import COLD_BUTTON
+from texts import ADMIN_COMMANDS, COLD_BUTTON
 
 router = Router()
 
@@ -34,18 +35,6 @@ def is_admin(event, admins):
 
 router.message.filter(is_admin)
 router.callback_query.filter(is_admin)
-
-# command -> what the "/" menu and the panel say about it
-ADMIN_COMMANDS = {
-	"admin": "Admin panel",
-	"players": "All players",
-	"player": "One player: /player ID",
-	"set": "/set level|xp|hp|coins N [ID]",
-	"give": "/give potion|shield|scroll N [ID]",
-	"wipe": "Erase a player: /wipe ID",
-	"broadcast": "Message everyone: /broadcast TEXT",
-	"remindnow": "Send me the reminder now",
-}
 
 ADMIN_HELP = "\n".join(
 	[
@@ -232,10 +221,10 @@ async def ask_to_broadcast(message: Message, command: CommandObject, pool):
 @router.callback_query(Admin.filter(F.action == "broadcast"))
 async def send_broadcast(callback: CallbackQuery, pool):
 	if not isinstance(callback.message, Message):
-		raise Refusal(COLD_BUTTON, alert=False)
+		raise Refusal(tr(COLD_BUTTON), alert=False)
 	text = callback.message.text.partition("\n\n")[2]
 	if not text:
-		raise Refusal(COLD_BUTTON, alert=False)
+		raise Refusal(tr(COLD_BUTTON), alert=False)
 	# Telegram rejects the second removal of the buttons, so two taps cannot send twice
 	try:
 		await callback.message.edit_reply_markup(reply_markup=None)

@@ -4,6 +4,7 @@ from aiogram.fsm.state import State, StatesGroup
 
 
 class Register(StatesGroup):
+	language = State()
 	name = State()
 	hero_class = State()
 

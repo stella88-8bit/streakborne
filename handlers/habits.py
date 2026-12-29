@@ -16,6 +16,7 @@ from callbacks import (
 from clock import today
 from database.habits_repo import get_habit, get_habits
 from handlers.helpers import clean_line, redraw
+from i18n import N_, tr, variants
 from keyboards import (
 	HABITS,
 	HERO,
@@ -40,10 +41,14 @@ MAX_TITLE = 50
 
 # code in the button -> (title, difficulty)
 READY = {
-	"read": ("Read 10 pages", "medium"),
-	"walk": ("Walk 20 minutes", "medium"),
-	"water": ("Drink water", "easy"),
+	"read": (N_("Read 10 pages"), "medium"),
+	"walk": (N_("Walk 20 minutes"), "medium"),
+	"water": (N_("Drink water"), "easy"),
 }
+
+
+# the values the database holds, listed so that they can be translated
+DIFFICULTY_NAMES = {"easy": N_("easy"), "medium": N_("medium"), "hard": N_("hard")}
 
 
 async def habits_screen(pool, user_id):
@@ -51,9 +56,18 @@ async def habits_screen(pool, user_id):
 	async with pool.acquire() as conn:
 		habits = await get_habits(conn, user_id)
 	if not habits:
-		return "You have sworn no oaths.", habits_kb(habits)
-	lines = [f"{h['title']} ({h['difficulty']}), streak {h['streak']}" for h in habits]
-	return "Your oaths:\n" + "\n".join(lines), habits_kb(habits)
+		return tr("You have sworn no oaths."), habits_kb(habits)
+	line = N_("{title} ({difficulty}), streak {streak}")
+	lines = [
+		tr(
+			line,
+			title=h["title"],
+			difficulty=tr(DIFFICULTY_NAMES[h["difficulty"]]),
+			streak=h["streak"],
+		)
+		for h in habits
+	]
+	return "\n".join([tr("Your oaths:"), *lines]), habits_kb(habits)
 
 
 # Stays above the form steps, so the menu button is never read as a title.
@@ -66,10 +80,13 @@ async def show_habits(message: Message, state: FSMContext, pool):
 
 @router.callback_query(ReadyHabit.filter())
 async def add_ready(callback: CallbackQuery, callback_data: ReadyHabit, pool):
-	title, difficulty = READY[callback_data.code]
-	habit_id, day = await swear(pool, callback.from_user.id, title, difficulty, unique=True)
+	name, difficulty = READY[callback_data.code]
+	title = tr(name)
+	habit_id, day = await swear(
+		pool, callback.from_user.id, title, difficulty, unique=variants(name)
+	)
 	await callback.message.answer(
-		f"The oath is sworn: {title}. Already done? Mark it.",
+		tr("The oath is sworn: {title}. Already done? Mark it.", title=title),
 		reply_markup=done_kb(habit_id, day),
 	)
 	await callback.answer()
@@ -83,7 +100,8 @@ async def ask_title(callback: CallbackQuery, state: FSMContext, pool):
 
 	await state.set_state(NewHabit.title)
 	await callback.message.answer(
-		f"Name your oath (up to {MAX_TITLE} characters).", reply_markup=cancel_kb()
+		tr("Name your oath (up to {limit} characters).", limit=MAX_TITLE),
+		reply_markup=cancel_kb(),
 	)
 	await callback.answer()
 
@@ -98,12 +116,14 @@ async def ask_title(callback: CallbackQuery, state: FSMContext, pool):
 async def ask_difficulty(message: Message, state: FSMContext):
 	title = clean_line(message.text)
 	if not 1 <= len(title) <= MAX_TITLE:
-		await message.answer(f"An oath must be 1-{MAX_TITLE} characters. Try again.")
+		await message.answer(
+			tr("An oath must be 1-{limit} characters. Try again.", limit=MAX_TITLE)
+		)
 		return
 
 	await state.update_data(title=title)
 	await state.set_state(NewHabit.difficulty)
-	await message.answer("How heavy is this oath?", reply_markup=difficulty_kb())
+	await message.answer(tr("How heavy is this oath?"), reply_markup=difficulty_kb())
 
 
 @router.callback_query(NewHabit.difficulty, ChooseDifficulty.filter())
@@ -114,7 +134,7 @@ async def add_own(
 	# leave the form first, so a second tap cannot add the habit twice
 	await state.clear()
 	if not title:
-		raise Refusal(COLD_BUTTON, alert=False)
+		raise Refusal(tr(COLD_BUTTON), alert=False)
 
 	menu = main_kb(callback.from_user.id in admins)
 	try:
@@ -124,8 +144,12 @@ async def add_own(
 		await callback.message.answer(refusal.text, reply_markup=menu)
 	else:
 		# two messages: one brings the menu back, the other carries the button
-		await callback.message.answer(f"The oath is sworn: {title}.", reply_markup=menu)
-		await callback.message.answer("Already done? Mark it.", reply_markup=done_kb(habit_id, day))
+		await callback.message.answer(
+			tr("The oath is sworn: {title}.", title=title), reply_markup=menu
+		)
+		await callback.message.answer(
+			tr("Already done? Mark it."), reply_markup=done_kb(habit_id, day)
+		)
 	await callback.answer()
 
 
@@ -140,7 +164,7 @@ async def back_to_list(callback: CallbackQuery, pool):
 async def choose_to_archive(callback: CallbackQuery, pool):
 	async with pool.acquire() as conn:
 		habits = await get_habits(conn, callback.from_user.id)
-	await redraw(callback, release_kb(habits), "Which oath do you release?")
+	await redraw(callback, release_kb(habits), tr("Which oath do you release?"))
 	await callback.answer()
 
 
@@ -149,10 +173,11 @@ async def ask_to_archive(callback: CallbackQuery, callback_data: Archive, pool):
 	async with pool.acquire() as conn:
 		habit = await get_habit(conn, callback.from_user.id, callback_data.habit_id)
 	if not habit:
-		raise Refusal(NOT_YOURS)
-	text = (
-		f'Archive "{habit["title"]}"? Its streak ({habit["streak"]}) will be lost, '
-		"the history stays."
+		raise Refusal(tr(NOT_YOURS))
+	text = tr(
+		'Archive "{title}"? Its streak ({streak}) will be lost, the history stays.',
+		title=habit["title"],
+		streak=habit["streak"],
 	)
 	await redraw(callback, drop_kb(habit["id"]), text)
 	await callback.answer()
@@ -163,4 +188,4 @@ async def archive(callback: CallbackQuery, callback_data: Drop, pool):
 	await release(pool, callback.from_user.id, callback_data.habit_id)
 	text, keyboard = await habits_screen(pool, callback.from_user.id)
 	await redraw(callback, keyboard, text)
-	await callback.answer("The oath is released.")
+	await callback.answer(tr("The oath is released."))

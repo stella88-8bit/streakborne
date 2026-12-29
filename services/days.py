@@ -19,6 +19,7 @@ from database.users_repo import (
 	save_progress,
 	set_checked_day,
 )
+from i18n import speak, tr
 from services.notify import notify
 
 
@@ -44,7 +45,8 @@ async def close_user(bot, pool, user_id):
 			hero = await lock_user(conn, user_id)
 			if not hero or hero["checked_day"] >= last_day:
 				return
-			report = await close_day(conn, hero, hero["checked_day"] + timedelta(days=1))
+			with speak(hero["language"]):
+				report = await close_day(conn, hero, hero["checked_day"] + timedelta(days=1))
 
 		# sent after the commit, because a message cannot be rolled back
 		for text in report:
@@ -72,11 +74,13 @@ async def close_day(conn, hero, day):
 	total = done + len(missed)
 	if sleepy or total == 0:
 		return []
-	report = [f"Dawn. Yesterday: {done} of {total}, -{lost} HP"]
+	report = [
+		tr("Dawn. Yesterday: {done} of {total}, -{lost} HP", done=done, total=total, lost=lost)
+	]
 	if shielded:
-		report.append("Your shield took the blow.")
+		report.append(tr("Your shield took the blow."))
 	if died:
-		report.append("Your flame has gone out. Rise again, hunter.")
+		report.append(tr("Your flame has gone out. Rise again, hunter."))
 	return report
 
 

@@ -46,6 +46,7 @@ class AboutTest(BotTestCase):
 
 	async def test_menu_button_is_not_taken_as_a_name(self):
 		await self.say("/start")
+		await self.tap("lang_en")
 		self.assertIn("Streakborne", (await self.say("About"))[0])
 		self.assertEqual(await self.say("Aziz"), [CHOOSE_PATH])
 

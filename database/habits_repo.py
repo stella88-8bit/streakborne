@@ -25,11 +25,16 @@ async def get_habits(conn, user_id):
 	)
 
 
-async def has_active_habit(conn, user_id, title):
+async def has_active_habit(conn, user_id, titles):
+	"""Is one of these titles already active?"""
 	return await conn.fetchval(
-		"select exists(select 1 from habits where user_id = $1 and title = $2 and is_active)",
+		"""
+		select exists(
+			select 1 from habits where user_id = $1 and title = any($2::text[]) and is_active
+		)
+		""",
 		user_id,
-		title,
+		list(titles),
 	)
 
 

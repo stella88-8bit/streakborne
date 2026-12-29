@@ -8,6 +8,7 @@ from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import ExceptionTypeFilter
 from aiogram.types import ErrorEvent
 
+from i18n import tr
 from services.refusal import Refusal
 from texts import SOMETHING_BROKE
 
@@ -37,4 +38,4 @@ async def telegram_failed(event: ErrorEvent):
 async def broken(event: ErrorEvent):
 	logging.error("a handler failed", exc_info=event.exception)
 	with suppress(TelegramAPIError):
-		await reply(event, SOMETHING_BROKE, alert=True)
+		await reply(event, tr(SOMETHING_BROKE), alert=True)

@@ -7,11 +7,15 @@ from aiogram.types import CallbackQuery, Message
 from callbacks import Buy, Open, Use
 from database.shop_repo import get_inventory, get_items
 from database.users_repo import get_user
+from i18n import N_, tr
 from keyboards import SHOP, USABLE, bought_kb, inventory_kb, shop_kb
 from services import shop
-from texts import ITEM_EFFECTS
+from texts import item_effect
 
 router = Router()
+
+# the titles in database/seed.sql, listed so that they can be translated
+ITEM_TITLES = (N_("Potion"), N_("Shield"), N_("Scroll"))
 
 
 @router.message(StateFilter(None), F.text.in_(SHOP))
@@ -19,9 +23,10 @@ async def show_shop(message: Message, pool):
 	async with pool.acquire() as conn:
 		hero = await get_user(conn, message.from_user.id)
 		items = await get_items(conn)
-	lines = [f"{item['title']}: {ITEM_EFFECTS.get(item['code'], '')}" for item in items]
+	lines = [f"{tr(item['title'])}: {item_effect(item['code'])}" for item in items]
+	greeting = tr("The merchant waits. Your coins: {coins}", coins=hero["coins"])
 	await message.answer(
-		"\n".join([f"The merchant waits. Your coins: {hero['coins']}", "", *lines]),
+		"\n".join([greeting, "", *lines]),
 		reply_markup=shop_kb(items),
 	)
 
@@ -31,9 +36,9 @@ async def inventory_screen(pool, user_id):
 	async with pool.acquire() as conn:
 		items = await get_inventory(conn, user_id)
 	if not items:
-		return "Your satchel is empty.", None
-	lines = [f"{item['title']}: {item['quantity']}" for item in items]
-	return "Your belongings:\n" + "\n".join(lines), inventory_kb(items)
+		return tr("Your satchel is empty."), None
+	lines = [f"{tr(item['title'])}: {item['quantity']}" for item in items]
+	return "\n".join([tr("Your belongings:"), *lines]), inventory_kb(items)
 
 
 @router.message(StateFilter(None), Command("inventory"))
@@ -52,9 +57,9 @@ async def open_inventory(callback: CallbackQuery, pool):
 @router.callback_query(Buy.filter())
 async def buy(callback: CallbackQuery, callback_data: Buy, pool):
 	item = await shop.buy(pool, callback.from_user.id, callback_data.item_id)
-	text = f"{item['title']} is yours."
+	text = tr("{item} is yours.", item=tr(item["title"]))
 	if item["code"] not in USABLE:
-		text += " It works by itself."
+		text += " " + tr("It works by itself.")
 	await callback.message.answer(text, reply_markup=bought_kb(item["code"]))
 	await callback.answer()
 

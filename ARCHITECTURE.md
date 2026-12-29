@@ -1,5 +1,7 @@
 # Architecture
 
+**English** · [Русский](ARCHITECTURE.ru.md)
+
 A short tour for anyone who wants to read, change or learn from the code.
 
 ## Layers
@@ -58,6 +60,10 @@ The primary key `(habit_id, day)` makes a double reward impossible, whatever the
 
 "Not enough coins" is a normal answer, not a crash. A service raises `Refusal`, the transaction is cancelled, and `handlers/errors.py` shows the text. Without it, every function would return an error and every caller would have to check it.
 
+### Two languages
+
+The English phrase in the code is the key, `ru.py` holds the Russian one, and `tr()` picks by the language of the current player. `LanguageMiddleware` sets it for every update. Messages the bot sends on its own (the reminder, the dawn report, the greeting after a restart) take it from the hero with `speak()`. Values in the database stay English and are translated when shown, so changing the language changes no data.
+
 ### Closing a day
 
 `users.checked_day` is the last day already judged. `close_user` moves it forward one day per transaction, so:
@@ -98,7 +104,8 @@ aiogram takes the first handler that matches. `common` is first, so Cancel and `
 
 - **An achievement:** one line in `ACHIEVEMENTS`.
 - **A usable item:** a row in `seed.sql`, a function in `EFFECTS`, a line in `texts.ITEM_EFFECTS`, and its code in `callbacks.Use` and `keyboards.USABLE`.
-- **A command:** a handler in `handlers/`, its router in `handlers/__init__.py`, and a line in `HELP`.
+- **A command:** a handler in `handlers/`, its router in `handlers/__init__.py`, and a line in `texts.COMMANDS`.
+- **A phrase:** write it in English inside `tr()`, then add the Russian one to `ru.py`.
 - **A column:** `schema.sql` creates missing tables but never changes existing ones, so an existing database also needs an `alter table`.
 
 ## Known limits

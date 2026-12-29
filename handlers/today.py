@@ -8,6 +8,7 @@ from callbacks import Done, Undo
 from clock import today
 from database.logs_repo import get_today
 from handlers.helpers import redraw
+from i18n import N_, tr, variants
 from keyboards import TODAY, add_habit_kb, today_kb
 from services import deeds
 from services.refusal import Refusal
@@ -24,35 +25,45 @@ async def load_habits(pool, user_id, day):
 def check_day(day):
 	"""Refuse a button from another day's message."""
 	if day != today():
-		raise Refusal(COLD_BUTTON, alert=False)
+		raise Refusal(tr(COLD_BUTTON), alert=False)
 
 
 async def show_current(callback, pool, day):
 	"""Redraw the list under the tapped button: an older message may be out of date."""
 	# "Mark it" under a new habit uses the same button, but that message is not the list
 	text = callback.message.text if isinstance(callback.message, Message) else None
-	if text and text.startswith((TODAY_TITLE, REMINDER_TITLE)):
+	# the list may have been sent before the language was changed
+	titles = (*variants(TODAY_TITLE), *variants(REMINDER_TITLE))
+	if text and text.startswith(titles):
 		habits = await load_habits(pool, callback.from_user.id, day)
 		await redraw(callback, today_kb(habits, day))
 
 
 def describe(deed):
 	"""Turn a Deed into the reply for the player."""
-	lines = [f"+{deed.xp} XP, +{deed.coins} coins, streak {deed.streak}. Well hunted."]
+	lines = [
+		tr(
+			"+{xp} XP, +{coins} coins, streak {streak}. Well hunted.",
+			xp=deed.xp,
+			coins=deed.coins,
+			streak=deed.streak,
+		)
+	]
 	if deed.return_hp:
-		lines.append(f"The flame is low, not gone. +{deed.return_hp} HP")
+		lines.append(tr("The flame is low, not gone. +{hp} HP", hp=deed.return_hp))
 	if deed.level_up:
-		lines.append(f"Level {deed.level}. Your wounds close.")
+		lines.append(tr("Level {level}. Your wounds close.", level=deed.level))
 	if deed.new_limits:
 		active, new_per_day = deed.new_limits
-		lines.append(f"Your oaths grow: {active} at once, {new_per_day} new a day.")
-	lines += [f"Achievement earned: {title}" for title in deed.achievements]
+		grow = N_("Your oaths grow: {active} at once, {new} new a day.")
+		lines.append(tr(grow, active=active, new=new_per_day))
+	lines += [tr("Achievement earned: {title}", title=tr(title)) for title in deed.achievements]
 	return "\n".join(lines)
 
 
 def describe_undo(undone):
 	"""A line that stays in the chat, so the reward above is not read as still counted."""
-	text = f"The deed is undone. -{undone.xp} XP, -{undone.coins} coins"
+	text = tr("The deed is undone. -{xp} XP, -{coins} coins", xp=undone.xp, coins=undone.coins)
 	if undone.hp:
 		text += f", -{undone.hp} HP"
 	return text + "."
@@ -64,9 +75,9 @@ async def show_today(message: Message, pool):
 	day = today()
 	habits = await load_habits(pool, message.from_user.id, day)
 	if not habits:
-		await message.answer("You have sworn no oaths.", reply_markup=add_habit_kb())
+		await message.answer(tr("You have sworn no oaths."), reply_markup=add_habit_kb())
 		return
-	await message.answer(TODAY_TITLE, reply_markup=today_kb(habits, day))
+	await message.answer(tr(TODAY_TITLE), reply_markup=today_kb(habits, day))
 
 
 @router.callback_query(Done.filter())
